@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Project
+data/index/
+logs/
+.env
+
+# macOS / editors
+.DS_Store
+.vscode/
+.idea/
