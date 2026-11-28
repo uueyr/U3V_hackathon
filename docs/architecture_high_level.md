@@ -13,6 +13,7 @@ Fully automatic: the user only picks the tree type and uploads a photo. The seas
 
 ## Contents
 
+- [Overview (for the presentation)](#overview-for-the-presentation)
 - [Diagram](#diagram)
 - [Backend flow](#backend-flow)
 - [Blocks](#blocks)
@@ -35,6 +36,45 @@ Fully automatic: the user only picks the tree type and uploads a photo. The seas
 - [Frontend communication](#frontend-communication)
 - [Next steps](#next-steps)
 - [Risks](#risks)
+
+## Overview (for the presentation)
+
+```mermaid
+flowchart LR
+    U([User]) --> A["Picks the tree type<br/>and takes a photo"]
+    subgraph SEE ["AI sees"]
+        direction LR
+        B["Finds the tree<br/>in the photo"] --> C["Measures every branch<br/>length · thickness · angle"]
+    end
+    subgraph DECIDE ["Rules decide"]
+        D["Checks every branch<br/>against the pruning rules"]
+    end
+    subgraph EXPLAIN ["AI explains"]
+        E["Writes why to cut<br/>and where it says so"]
+    end
+    G[(University<br/>pruning guides)] -.-> D
+    G -.-> E
+    A --> B
+    C --> D --> E --> P["Pruning plan on the photo<br/>🔴 Cut · 🟡 Be careful · 🟢 Keep"]
+    P --> Y([User prunes the tree])
+    Y --> V["Checks the after photo<br/>against the plan"]
+```
+
+**The main flow in plain words**
+
+| # | What happens | Why it matters |
+|---|---|---|
+| 1 | The user picks the tree type and takes one photo of the bare tree. | No expert knowledge needed. The season comes from today's date. |
+| 2 | **AI finds the tree** in the photo and separates it from the sky, the ground and the background. | Works on ordinary phone photos taken in a garden. |
+| 3 | The app **measures every branch**: how long, how thick, at what angle it grows. | Turns the photo into numbers the rules can check. |
+| 4 | **Rules taken from university pruning guides** decide for every branch: cut, be careful, or keep. | The decisions are predictable and traceable, not guessed by an AI. |
+| 5 | Every decision gets a **plain-language explanation with its source** (guide and page). | The user understands why and can trust the plan. |
+| 6 | The user sees the plan on their own photo. Every 🟡 comes with one simple check at the tree and what to do after it. | Even unclear cases end in a clear action. |
+| 7 | After pruning, an **after photo is compared with the plan**. | The user knows whether the job was done right. |
+
+Built-in safety: a warning appears when it's the wrong season to cut; never more than a third of the tree is removed in one year; and if the photo is too leafy or the background is too busy, the app asks for a better photo instead of guessing.
+
+The dotted arrows are prepared once, before the app is used: the rules and explanation texts are written from the guides and reviewed by the team.
 
 ## Diagram
 
