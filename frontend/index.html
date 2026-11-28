@@ -22,11 +22,34 @@
         <li><span aria-hidden="true">3</span>Verify Pruning</li>
       </ol>
       <h1>Upload a tree photo</h1>
-      <p class="intro">Choose a clear photo that shows your fruit tree from trunk to branch tips.</p>
+      <p class="intro">Select the tree type and current season, then add a clear photo of the whole tree.</p>
 
       <div class="photo-grid">
         <section class="panel" aria-labelledby="upload-title">
           <h2 id="upload-title">Your photo</h2>
+          <div class="tree-inputs">
+            <label for="tree-type">Tree type
+              <select id="tree-type" name="tree_type">
+                <option value="">Select a tree type</option>
+                <option value="apple">Apple</option>
+                <option value="apricot">Apricot</option>
+                <option value="cherry">Cherry</option>
+                <option value="peach">Peach</option>
+                <option value="pear">Pear</option>
+                <option value="plum">Plum</option>
+                <option value="other">Other fruit tree</option>
+              </select>
+            </label>
+            <label for="season">Current season
+              <select id="season" name="season">
+                <option value="">Select a season</option>
+                <option value="spring">Spring</option>
+                <option value="summer">Summer</option>
+                <option value="autumn">Autumn</option>
+                <option value="winter">Winter</option>
+              </select>
+            </label>
+          </div>
           <div class="drop-zone" id="drop-zone">
             <div id="upload-prompt">
               <span class="upload-icon" aria-hidden="true">↑</span>
@@ -47,27 +70,57 @@
           <div class="photo-tips" id="photo-tip">
             <h3>Photo tips</h3>
             <ul>
-              <li><span aria-hidden="true">⛶</span>Fit the whole tree in the frame.</li>
-              <li><span aria-hidden="true">☀</span>Take the photo in daylight.</li>
-              <li><span aria-hidden="true">◎</span>Keep the branches sharp and in focus.</li>
+              <li><span aria-hidden="true">⛶</span>Frame the whole leafless tree, including the trunk base.</li>
+              <li><span aria-hidden="true">☀</span>Use daylight and a plain background, such as open sky.</li>
+              <li><span aria-hidden="true">◎</span>Hold the phone level and keep the branches in focus.</li>
             </ul>
           </div>
         </section>
 
         <section class="panel" aria-labelledby="photo-title">
           <h2 id="photo-title">Example branch review</h2>
-          <p class="panel-description">See how branches to keep and prune could be marked.</p>
+          <p class="panel-description">Green branches stay, yellow branches need a closer look, and red branches are marked for pruning.</p>
           <figure class="pruning-example">
             <a href="pruning-example.png" aria-label="View the full-size branch review example">
-              <img src="pruning-example.png" width="1060" height="1060" alt="Tree diagram with green branch outlines, red shoots, and red marks at sample cut points">
+              <img src="pruning-example.png" width="1060" height="1060" alt="Sample tree with green branches to keep, two yellow branches to check first, and red branches marked for pruning">
             </a>
             <figcaption class="legend">
               <span><i class="swatch keep" aria-hidden="true"></i>Keep (green)</span>
+              <span><i class="swatch caution" aria-hidden="true"></i>Check first (yellow)</span>
               <span><i class="swatch prune" aria-hidden="true"></i>Prune (red)</span>
             </figcaption>
           </figure>
+          <details class="branch-guide" open>
+            <summary>What to do with yellow branches</summary>
+            <p>Check the branch at the tree before deciding whether to cut, keep, or leave it for another year.</p>
+            <dl>
+              <dt>Unclear from the photo</dt>
+              <dd>Find the shoot from the same angle. If it grows straight up from a limb, remove it at its base. If it grows sideways or outward, keep it.</dd>
+              <dt>Borderline growth</dt>
+              <dd>Check the space around it. A shoot with room can fill a gap. If it’s upright and crowding nearby branches, the plan may suggest removing it.</dd>
+              <dt>Crossing or inward growth</dt>
+              <dd>If two branches touch or rub, remove the thinner one. If there’s a gap, keep both. Check apparent inward growth from beneath the tree to see if it really points toward the centre.</dd>
+              <dt>Narrow fork</dt>
+              <dd>Look for bark trapped in the fork or a crack. If either is present, select the thinner limb for removal, subject to the large-cut checks below. Keep a solid fork.</dd>
+              <dt>Too much to remove this year</dt>
+              <dd>Leave the flagged branch until next year. The plan defers cuts beyond one third of the tree or three large branches in a year.</dd>
+              <dt>A large cut on a main limb</dt>
+              <dd>Check for rubbing, damaged wood, crowding, or heavy shade in the centre. If none apply, keep the limb this year.</dd>
+            </dl>
+            <details class="large-cut">
+              <summary>How to make a large cut</summary>
+              <ol>
+                <li>Make a shallow cut from underneath, a short distance from the trunk.</li>
+                <li>Cut through from above, slightly farther out, to remove the limb.</li>
+                <li>Remove the remaining stub just outside the raised branch collar. Leave the collar intact and skip wound paint.</li>
+              </ol>
+            </details>
+            <p><strong>Check for dead wood separately.</strong> Look for broken branches, dark sunken bark, or gummy dead patches.</p>
+            <p class="note">A season warning applies to the whole plan. Branch colours stay the same.</p>
+          </details>
         </section>
       </div>
+      <p class="note workflow-note">This page previews your photo locally. In the planned workflow, AI detects branches automatically, guide-based rules assign colours, and an after photo is checked against the pruning plan.</p>
 
     </main>
   </body>

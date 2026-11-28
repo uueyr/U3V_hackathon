@@ -119,6 +119,24 @@ h3 { font-size: 1.0625rem; }
   border-radius: .625rem;
   background: #f7f9f6;
 }
+.tree-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .75rem;
+  margin-top: 1rem;
+}
+.tree-inputs label { display: grid; gap: .35rem; font-weight: 600; }
+.tree-inputs select {
+  width: 100%;
+  min-height: 2.875rem;
+  padding: .5rem;
+  border: 1px solid #899e90;
+  border-radius: .5rem;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+}
 .drop-zone.is-dragging { border-color: var(--green); background: var(--tint); }
 #upload-prompt p { margin: .6rem 0 .875rem; }
 .upload-icon {
@@ -180,7 +198,16 @@ h3 { font-size: 1.0625rem; }
 .legend span { display: inline-flex; align-items: center; gap: .45rem; }
 .swatch { width: 1.25rem; height: .3rem; border-radius: .25rem; }
 .keep { background: #31851c; }
+.caution { background: #c18a10; }
 .prune { background: #c92929; }
+.branch-guide { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.branch-guide summary { padding-block: .5rem; color: var(--green); font-weight: 700; cursor: pointer; }
+.branch-guide p, .branch-guide dl { margin: .5rem 0 0; }
+.branch-guide dt { margin-top: .65rem; font-weight: 650; }
+.branch-guide dd { margin: .15rem 0 0; color: var(--muted); }
+.large-cut { margin-top: .65rem; }
+.large-cut ol { margin: 0; padding-left: 1.5rem; }
+.workflow-note { margin-top: 1rem; }
 
 @media (max-width: 43rem) {
   .photo-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
