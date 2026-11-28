@@ -3,9 +3,72 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Blank Page</title>
+    <meta name="description" content="Preview a photo of your fruit tree and follow the PruneGuide workflow.">
+    <title>PruneGuide | Fruit tree pruning</title>
     <link rel="stylesheet" href="style.css">
     <script src="app.js" defer></script>
   </head>
-  <body></body>
+  <body>
+    <header class="site-header">
+      <nav class="shell navigation" aria-label="Main navigation">
+        <a class="logo" href="./index.html"><span class="leaf" aria-hidden="true"></span>PruneGuide</a>
+        <a class="github-link" href="https://github.com/uueyr/U3V_hackathon">GitHub</a>
+      </nav>
+    </header>
+    <main class="shell">
+      <ol class="steps" aria-label="Pruning progress" role="list">
+        <li aria-current="step"><span aria-hidden="true">1</span>Upload Photo</li>
+        <li><span aria-hidden="true">2</span>Review Branches</li>
+        <li><span aria-hidden="true">3</span>Verify Pruning</li>
+      </ol>
+      <h1>Upload a tree photo</h1>
+      <p class="intro">Choose a clear photo that shows your fruit tree from trunk to branch tips.</p>
+
+      <div class="photo-grid">
+        <section class="panel" aria-labelledby="upload-title">
+          <h2 id="upload-title">Your photo</h2>
+          <div class="drop-zone" id="drop-zone">
+            <div id="upload-prompt">
+              <span class="upload-icon" aria-hidden="true">↑</span>
+              <p>Drag and drop a photo here</p>
+            </div>
+            <figure id="preview" hidden>
+              <img id="preview-image" alt="Preview of your selected tree photo">
+              <figcaption id="filename"></figcaption>
+            </figure>
+            <input type="file" id="photo" accept="image/*" hidden>
+            <div class="upload-actions">
+              <button class="button" id="choose" type="button" aria-describedby="photo-tip">Choose photo</button>
+              <button class="button button-secondary" id="remove" type="button" hidden>Remove photo</button>
+            </div>
+          </div>
+          <p id="status" class="status" role="status"></p>
+          <p class="note">Your photo stays on this device.</p>
+          <div class="photo-tips" id="photo-tip">
+            <h3>Photo tips</h3>
+            <ul>
+              <li><span aria-hidden="true">⛶</span>Fit the whole tree in the frame.</li>
+              <li><span aria-hidden="true">☀</span>Take the photo in daylight.</li>
+              <li><span aria-hidden="true">◎</span>Keep the branches sharp and in focus.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="photo-title">
+          <h2 id="photo-title">Example branch review</h2>
+          <p class="panel-description">See how branches to keep and prune could be marked.</p>
+          <figure class="pruning-example">
+            <a href="pruning-example.png" aria-label="View the full-size branch review example">
+              <img src="pruning-example.png" width="1060" height="1060" alt="Tree diagram with green branch outlines, red shoots, and red marks at sample cut points">
+            </a>
+            <figcaption class="legend">
+              <span><i class="swatch keep" aria-hidden="true"></i>Keep (green)</span>
+              <span><i class="swatch prune" aria-hidden="true"></i>Prune (red)</span>
+            </figcaption>
+          </figure>
+        </section>
+      </div>
+
+    </main>
+  </body>
 </html>
