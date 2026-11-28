@@ -166,7 +166,8 @@ h3 { font-size: 1.0625rem; }
 .button:hover { background: #193b29; }
 .button-secondary { background: #fff; color: var(--green); }
 .button-secondary:hover { background: var(--tint); }
-#preview-image { display: block; width: 100%; max-height: 18rem; object-fit: contain; }
+#toggle-lines:disabled { background: #fff; color: var(--muted); border-color: var(--line); cursor: default; }
+.preview-media { display: block; width: 100%; max-height: 18rem; object-fit: contain; }
 #filename { margin: .5rem 0 .75rem; overflow-wrap: anywhere; }
 .note, .status { margin: .625rem 0 0; color: var(--muted); font-size: .9375rem; }
 .status[data-error] { color: #963a2b; }

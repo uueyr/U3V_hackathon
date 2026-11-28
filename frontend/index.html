@@ -56,12 +56,14 @@
               <p>Drag and drop a photo here</p>
             </div>
             <figure id="preview" hidden>
-              <img id="preview-image" alt="Preview of your selected tree photo">
+              <img id="preview-image" class="preview-media" alt="Original selected tree photo">
+              <canvas id="preview-lines" class="preview-media" role="img" aria-label="Selected tree photo with detected edges outlined" hidden></canvas>
               <figcaption id="filename"></figcaption>
             </figure>
             <input type="file" id="photo" accept="image/*" hidden>
             <div class="upload-actions">
               <button class="button" id="choose" type="button" aria-describedby="photo-tip">Choose photo</button>
+              <button class="button button-secondary" id="toggle-lines" type="button" aria-controls="preview" disabled>Show lines</button>
               <button class="button button-secondary" id="remove" type="button" hidden>Remove photo</button>
             </div>
           </div>
