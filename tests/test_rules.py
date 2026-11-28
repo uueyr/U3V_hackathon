@@ -1,0 +1,99 @@
+"""Step 7 · rules.py: TreeParts → one BranchDecision per branch.  (not built yet: spec tests)
+
+Uses the hand-made sample tree from conftest.py:
+  0 trunk · 1 leader · 2,3,4 main limbs · 9 main limb with a narrow fork
+  5 water sprout · 6 hanging · 7/8 crossing (8 thinner) · 10 plain side branch · 11 borderline sprout (19°)
+"""
+from __future__ import annotations
+
+from conftest import make_branch, make_tree_parts, not_built, sample_branches
+
+from pruneguide import parameters as P
+from pruneguide import rules
+
+
+def decide(parts, factor=1.0):
+    return {d.branch_id: d for d in rules.colour_branches(parts, factor)}
+
+
+@not_built
+def test_one_decision_per_branch(tree_parts):
+    assert len(decide(tree_parts)) == len(tree_parts.branches)
+
+
+@not_built
+def test_water_sprout_is_red_with_a_cut_mark(tree_parts):
+    d = decide(tree_parts)[5]
+    assert d.colour == "red" and d.cut_certainty >= P.RED_FROM
+    assert d.cut_point_px is not None
+
+
+@not_built
+def test_hanging_branch_is_red(tree_parts):
+    assert decide(tree_parts)[6].colour == "red"
+
+
+@not_built
+def test_thinner_of_two_crossing_branches_is_yellow_depth_unknown(tree_parts):
+    d = decide(tree_parts)[8]
+    assert d.colour == "yellow" and "depth_unknown" in d.yellow_reasons
+
+
+@not_built
+def test_narrow_fork_is_yellow(tree_parts):
+    d = decide(tree_parts)[9]
+    assert d.colour == "yellow" and "narrow_fork" in d.yellow_reasons
+
+
+@not_built
+def test_borderline_angle_is_yellow_with_a_proposed_action(tree_parts):
+    d = decide(tree_parts)[11]
+    assert d.colour == "yellow" and "borderline" in d.yellow_reasons
+    assert d.proposed_action
+
+
+@not_built
+def test_plain_side_branch_is_green(tree_parts):
+    assert decide(tree_parts)[10].colour == "green"
+
+
+@not_built
+def test_trunk_leader_and_main_limbs_are_never_red(tree_parts):
+    decisions = decide(tree_parts)
+    for b in tree_parts.branches:
+        if b.role in ("trunk", "leader", "scaffold"):
+            assert decisions[b.id].colour != "red", b.id
+
+
+@not_built
+def test_every_branch_has_a_certainty_between_0_and_1(tree_parts):
+    for d in decide(tree_parts).values():
+        assert 0 <= d.cut_certainty <= 1
+
+
+@not_built
+def test_yellow_branches_always_have_a_reason_and_others_none(tree_parts):
+    for d in decide(tree_parts).values():
+        assert bool(d.yellow_reasons) == (d.colour == "yellow"), d.branch_id
+
+
+@not_built
+def test_lower_photo_confidence_lowers_certainty(tree_parts):
+    full, partly = decide(tree_parts, 1.0)[5], decide(tree_parts, 0.5)[5]
+    assert partly.cut_certainty < full.cut_certainty
+
+
+@not_built
+def test_never_more_than_one_third_cut_in_one_year():
+    # add many water sprouts so that cutting all of them would exceed one third
+    branches = sample_branches()
+    for i in range(20):
+        x = 300 + i * 20
+        branches.append(make_branch(100 + i, "side", 2, (x, 500), (x + 3, 300), 8, (-250, -230)))
+    decisions = decide(make_tree_parts(branches))
+    later = [d for d in decisions.values() if "too_much_this_year" in d.yellow_reasons]
+    assert later and all(d.cut_next_year for d in later)
+    by_id = {b.id: b for b in branches}
+    wood = lambda ids: sum(by_id[i].length * by_id[i].thickness for i in ids)
+    reds = [i for i, d in decisions.items() if d.colour == "red"]
+    assert wood(reds) <= P.MAX_REMOVAL_SHARE * wood(by_id) + 1e-9

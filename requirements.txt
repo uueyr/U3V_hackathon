@@ -1,17 +1,22 @@
 # Core (installed)
 pydantic==2.14.4
 pillow==13.0.0
+pillow-heif==1.9.0             # iPhone .heic photos
 numpy==2.5.5
+pytest==9.2.0
+
+# Tree Finder (tree_finder.py)
+torch==2.15.0
+transformers==5.24.1
+opencv-python-headless==5.1.0.95
+scipy==1.18.1
 
 # Knowledge-base pipeline (scripts/knowledge_base)
 pypdf==7.2.0
 cryptography==50.0.2
 
 # To add (and pin) when the matching module is built:
-# opencv-python, scikit-image, skan, scipy   → tree_finder.py, measure.py
-# torch, transformers                        → tree_finder.py (SegFormer)
-# sentence-transformers, faiss-cpu           → retrieve.py
+# scikit-image, skan                         → measure.py
 # ollama                                     → scripts/build_explanations.py
 # plotly, streamlit                          → render.py, app.py
 # fpdf2                                      → report.py
-# pytest                                     → tests/

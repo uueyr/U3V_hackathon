@@ -25,11 +25,13 @@ Fully automatic: the user only picks the tree type and uploads a photo. The seas
 - [Not too much in one year](#not-too-much-in-one-year)
 - [Borderline cases](#borderline-cases)
 - [Dead-wood tip](#dead-wood-tip)
+- [Models](#models)
 - [Parameters](#parameters)
 - [Plan screen](#plan-screen)
 - [Saved plan (PDF)](#saved-plan-pdf)
 - [Repository structure](#repository-structure)
   - [main.py: one pipeline, step by step](#mainpy-one-pipeline-step-by-step)
+- [Scripts](#scripts)
 - [Frontend communication](#frontend-communication)
 - [Next steps](#next-steps)
 - [Risks](#risks)
@@ -104,7 +106,7 @@ If the leaf score is too high or the quality check fails, the flow stops after t
 |---|---|---|
 | 1 | Web App + Fruit Tree Types | User picks the tree type and uploads a photo, following the photo tips. The app takes the season from today's date and runs the **photo decision tree** (leaves, season) |
 | 2 | Tree Detection | AI finds the tree and separates it from the sky or background, automatically |
-| 3 | Branch Measuring | Code turns the tree outline into branches with length, thickness, angles and roles, all relative to tree size. **Quality check:** if the result doesn't look like a tree (no clear trunk, too few branches, tree cut off at the edge), the app asks for a better photo with specific tips instead of showing a plan |
+| 3 | Branch Measuring | Code turns the tree outline into branches with length, thickness, angles and roles, all relative to tree size. **Tilt:** "up" is the photo's vertical edge; if the lower trunk leans at most `MAX_TILT_CORRECTION_DEG` (5°), that is treated as phone tilt and subtracted from every angle; if it leans more, the tree itself leans, nothing is corrected and angle results get lower certainty. The photo is never rotated. **Quality check:** if the result doesn't look like a tree (no clear trunk, too few branches, tree cut off at the edge), the app asks for a better photo with specific tips instead of showing a plan |
 | 4 | Branch Colouring | Rules check every branch and compute its **cut certainty** = the lowest of detection confidence, rule margin and view reliability. ≥ 75% → 🔴, 40–75% → 🟡, otherwise 🟢. Never auto-🔴 on trunk, leader or main limbs |
 | 5 | Reason Writer | For each decision: the reviewed explanation (written by the LLM from the guide passages, checked by us) + branch details + guide name and page |
 | 6 | Web App | Interactive coloured photo: **pointing at any branch shows its colour, rule and cut certainty** (e.g. "🔴 Cut · 95%", "🟢 Keep · 8%"). **Original / Plan button** switches between the plain photo and the coloured branches. Plus the branch list, the guided walk-through (all 🔴, then all 🟡 with Cut / Keep) and a fixed **dead-wood tip** with signs to look for |
@@ -309,15 +311,39 @@ Geometry can't see whether a branch is dead, so for now the app shows a fixed ti
 
 An AI dead-wood check (vision model on each branch) is a possible later add-on; it would only ever add 🟡, never 🔴.
 
+## Models
+
+Every model is pre-trained and runs locally: **no training, no API keys, no internet at demo time.** Model names are set in `parameters.py`, so switching is one line.
+
+| Part | Model | Size · speed (laptop CPU) | Used by | Why this one | Alternatives |
+|---|---|---|---|---|---|
+| **Tree Finder, plain sky** | No model: colour thresholding (OpenCV), "everything that isn't sky" | — · instant | `tree_finder.py` | Bare tree against the sky is the case the photo tips ask for | — |
+| **Tree Finder, busier backgrounds** | **SegFormer-B2**, pre-trained on ADE20K (`nvidia/segformer-b2-finetuned-ade-512-512`) | ~110 MB · 1–3 s per photo | `tree_finder.py` | Labels every pixel with one of 150 classes, incl. **tree, sky, plant, building, house, wall, fence, grass, road, car, person**, so houses, fences and hedges drop out of the mask | **SegFormer-B0** (~15 MB, < 1 s) if B2 is too slow · **Mask2Former** (ADE20K) if masks are too rough |
+| **Sentence Generator** | **Qwen2.5 7B Instruct** via Ollama (`qwen2.5:7b`) | ~4.7 GB · 2–10 s per text | `scripts/build_explanations.py` (once, before the demo) | Follows strict instructions, reliable JSON output, fast enough on a laptop | `llama3.1:8b` (similar) · `qwen2.5:3b` (weak laptop) · `qwen2.5:14b` (better texts; fine for a one-time offline run with ≥ 16 GB RAM) |
+
+**Things to test first**
+- **SegFormer on bare branches:** ADE20K trees mostly have leaves, so thin bare branches may be missed as "tree". Compare `SEGMENTATION_MASK = "tree"` with `"not_sky"` (often better for bare branches) and with thresholding on real photos.
+- **LLM:** generate 3 explanations (water sprout, crossing, narrow fork): valid JSON, under ~10 s each, nothing that isn't in the passages, plain enough for a beginner.
+
+**Licence:** NVIDIA's SegFormer weights are, as far as we know, for research / non-commercial use. Fine for the hackathon; check before any commercial use (switching is one line in `parameters.py`).
+
+**Download before the demo (with internet):** `ollama pull qwen2.5:7b` (~4.7 GB); SegFormer downloads automatically on first run (~110 MB).
+
 ## Parameters
 
 Every threshold is a named setting in **`pruneguide/parameters.py`**, with its source, for quick fixes without touching the rules.
 
 | Parameter | Start value | Source |
 |---|---|---|
+| `MAX_PHOTO_SIDE` / `MIN_PHOTO_SIDE` | 1500 / 600 px (processing size only, never a decision value) | — |
+| `ALLOWED_FORMATS` | JPEG, PNG, HEIF (iPhone), WEBP | — |
 | `LEAF_SHARE_BARE` / `LEAF_SHARE_MAX` | 0.15 / 0.40 | tuned on test photos |
+| `PARTLY_LEAFY_CONFIDENCE` / `CLUTTERED_CONFIDENCE` | 0.8 / 0.8 | tuned on test photos |
 | `CLUTTER_CLEAN` / `CLUTTER_MAX` | 0.2 / 0.5 | tuned on test photos |
 | `MAX_CROWN_WIDTH_RATIO` / `MAX_DETACHED_SHARE` | 1.5 / 0.15 | tuned on test photos |
+| `MIN_BRANCHES`, `MIN_TREE_SHARE` / `MAX_TREE_SHARE`, `EDGE_MARGIN` | 5 · 0.10 / 0.90 · 0.02 | tuned on test photos |
+| `MAX_TILT_CORRECTION_DEG` | 5 | tuned on test photos |
+| `MAIN_LIMB_MIN_THICKNESS` / `TWIG_MAX_LENGTH` | 0.40 / 0.05 | tuned on test photos |
 | `WATER_SPROUT_MAX_DEG` | 20 | tuned on test photos |
 | `HANGING_MIN_DEG` | 110 | tuned on test photos |
 | `NARROW_FORK_DEG` | 45 | nebraska_p6, pnw_p2 |
@@ -330,7 +356,11 @@ Every threshold is a named setting in **`pruneguide/parameters.py`**, with its s
 | `VIEW_RELIABILITY_CLEAR` / `_AMBIGUOUS` | 0.9 / 0.7 | — |
 | Borderline bands: `WATER_SPROUT_BAND_DEG`, `INWARD_BAND`, `NARROW_FORK_BAND_DEG`, `HANGING_BAND_DEG` | 3° · 0.05 · 5° · 10° | tuned on test photos |
 | Secondary checks: `CROWDED_DISTANCE`, `FREE_SPACE_DISTANCE`, `TOUCH_DISTANCE`, `SHADE_DISTANCE`, `THIN_RATIO`, `CENTRE_CROWDED_COUNT` | 0.05 · 0.12 · 0.01 · 0.08 · 0.3 · 4 | tuned on test photos |
+| `CUT_OFFSET_SHARE` | 0.03 | tuned on test photos |
 | `MAX_YELLOWS_IN_WALKTHROUGH` | all | — |
+| `SEGMENTATION_MODEL`, `SEGMENTATION_MASK`, `LLM_MODEL`, `LLM_TIMEOUT_S` | see *Models* | — |
+
+Rule: **no pixel values in decisions.** Lengths and distances are shares of tree height, thickness is a share of trunk thickness, areas are shares of the photo or crown, angles are degrees. The only pixel numbers are the processing size of the photo and the coordinates used for drawing.
 
 ## Plan screen
 
@@ -444,7 +474,7 @@ U3V_hackathon/
 │   ├── photo_check.py         # step 6: clutter + quality → go or stop
 │   ├── rules.py               # TreeParts → BranchDecision (certainty, yellow reasons, actions, one-third limit)
 │   ├── timing.py              # tree type + today's season → right/wrong season from fruit_trees_types.csv
-│   ├── retrieve.py            # passage search in knowledge.csv (topic + embeddings)
+│   ├── retrieve.py            # guide passages from knowledge.csv by topic
 │   ├── explain.py             # Reason Writer: passages + LLM (Ollama) + cache + fallback
 │   ├── render.py              # Plotly figure: coloured branches, cut marks, reason icons, hover, Original/Plan button
 │   ├── report.py              # PDF: bare + coloured photo, one entry per branch, sources
@@ -463,7 +493,8 @@ U3V_hackathon/
 │   ├── knowledge_base/        # 01_download … 07_verify + kb_common: builds data/knowledge.csv from the guides
 │   ├── build_explanations.py  # generate the ~20 explanation texts for review
 │   └── evaluate.py            # accuracy, angle consistency, certainty check
-├── tests/                     # pytest: measure, rules, timing, retrieve, verify
+├── tests/                     # one test file per step + conftest.py (test photos, hand-made tree)
+├── pytest.ini
 ├── docs/
 │   ├── architecture_high_level.md
 │   ├── adding_sources.md
@@ -475,7 +506,7 @@ U3V_hackathon/
 ```
 
 - **One rule:** `app.py` only handles screens and state; `main.py` runs the steps; every decision lives in `pruneguide/`, so it can be tested without the UI.
-- The search index for 81 passages is built in memory at app start, so no index file is stored.
+- The 81 guide passages are read from `knowledge.csv` once at start; passages are found by topic.
 
 ### `main.py`: one pipeline, step by step
 
@@ -510,6 +541,197 @@ Files: logs/20261128-1630/
 - `check_result()` does the same for the "after" photo: `photo_prep` → `tree_finder` → `measure` → `verify`, each once.
 - `--date` pretends a different day, to test the season warning.
 
+## Scripts
+
+Every `.py` file in the project: what it does, how it is called, its inputs and outputs, its internal functions, which parameters it reads, and its tests. **✅ built and tested** · **🔧 stub** (agreed functions and description; raises `NotImplementedError` until built).
+
+### Overview
+
+| Step | File | Status | Called as | Input → output | Tests |
+|---|---|---|---|---|---|
+| — | `main.py` | ✅ | `python main.py photo --tree apple` · `analyse_photo()` | photo + tree type → `PlanResult` | `test_main.py` |
+| 1 | `timing.py` | ✅ | `timing.check(tree, today)` | tree type + date → `SeasonResult` | `test_timing.py` |
+| 2 | `photo_prep.py` | ✅ | `photo_prep.prepare(photo)` | file / bytes → (RGB image, log line) | `test_photo_prep.py` |
+| 3 | `tree_finder.py` | 🔧 | `tree_finder.find_tree(image)` | image → `TreeMask` | `test_tree_finder.py` |
+| 4 | `leaf_check.py` | ✅ | `leaf_check.check(leaf_score, season)` | leaf score → `PhotoVerdict` | `test_leaf_check.py` |
+| 5 | `measure.py` | 🔧 | `measure.build_tree_parts(mask, image)` | `TreeMask` → `TreeParts` | `test_measure.py` |
+| 6 | `photo_check.py` | ✅ | `photo_check.check(tree_parts)` | `TreeParts` → `PhotoVerdict` | `test_photo_check.py` |
+| 7 | `rules.py` | 🔧 | `rules.colour_branches(parts, confidence)` | `TreeParts` → `list[BranchDecision]` | `test_rules.py` |
+| 8 | `explain.py` | 🔧 | `explain.explain_all(decisions, parts)` | decisions → `list[Explanation]` | `test_explain.py` |
+| 9 | `render.py` | 🔧 | `render.plan_image(image, parts, decisions)` | → coloured image (+ Plotly figure for the app) | `test_render.py` |
+| 10 | `report.py` | 🔧 | `report.build_pdf(image, result, folder)` | → PDF path | `test_report.py` |
+| after | `verify.py` | 🔧 | `verify.compare(before, decisions, after)` | → `VerificationReport` | `test_verify.py` |
+| helper | `retrieve.py` | 🔧 | `retrieve.by_topic(topic, k)` (from `explain`, `verify`) | topic → passages + sources | `test_retrieve.py` |
+| shared | `models.py` · `parameters.py` · `texts.py` | ✅ | imported | data types · numbers · fixed texts | `test_parameters.py`, `test_texts.py` |
+
+### `main.py` ✅
+
+| Function | Input → output | What it does |
+|---|---|---|
+| `analyse_photo(photo, tree_type, today=None, make_pdf=False)` | photo + tree type → `PlanResult` | Runs steps 1–10 in order, one direct call per step, no file called twice; stops after step 4 or 6 if the photo can't be used |
+| `check_result(before, after_photo)` | plan + "after" photo → `VerificationReport` | Steps 2, 3, 5 once each, then `verify.compare()` |
+| `log(step, name, file, started, summary)` | → one printed line | `[ 3] Find tree (AI)  tree_finder.py  1.80s  tree 41% of photo · leaf score 0.06` |
+| `save(run_dir, name, data)` | → file in `logs/<timestamp>/` | PNG for images, JSON for data: `mask.png`, `tree_parts.json`, `decisions.json`, `explanations.json`, `plan.png` |
+| `finish(result, status)` | → `PlanResult` | Prints the result and the user messages |
+
+`PlanResult` holds: `status` (plan · too_leafy · too_cluttered · retake), `messages`, `season`, `mask`, `tree_parts`, `decisions`, `explanations`, `plan_image`, `pdf_path`, `run_dir`. Errors are **not** caught in `main.py`, so a failing step shows its traceback; `app.py` catches them.
+
+### `pruneguide/models.py` ✅: the data passed between steps
+
+| Class | Made by | Used by | Contains |
+|---|---|---|---|
+| `SeasonResult`, `PruningWindow` | `timing` | `leaf_check`, `report`, app | right season?, all good windows (months, notes, source, page), warning |
+| `TreeMask` | `tree_finder` | `leaf_check`, `measure` | mask (True = tree), mask image, tree share, leaf score, method |
+| `PhotoVerdict` | `leaf_check`, `photo_check` | `main`, `rules` | label, stop?, status, user message, confidence factor |
+| `Branch`, `Crown`, `TreeParts` | `measure` | `photo_check`, `rules`, `explain`, `render`, `verify` | parts with relative length, thickness, angles, parent, role, confidence; crown; clutter; quality issues |
+| `BranchDecision` | `rules` | `explain`, `render`, `report`, `verify` | colour, rule, topic, cut certainty, yellow reasons, proposed action, cut point, cut next year, user choice |
+| `Explanation`, `Source` | `explain` | `render`, `report`, app | why, how, check, if yes, if no, detail, sources |
+| `VerificationReport`, `ChecklistItem` | `verify` | app | verdict, checklist with sources, removed share |
+
+### `pruneguide/parameters.py` ✅ and `pruneguide/texts.py` ✅
+
+- **`parameters.py`:** every number (see *Parameters*), relative values only, each with its source or "tuned".
+- **`texts.py`:** every fixed text the user sees: colour labels and icons; the six yellow reasons (icon, label, why, check at the tree → if yes / if no); crossing and inward checks; the big-branch method; the dead-wood tip; photo tips; leaf, clutter and retake messages; season messages. The same words are used in the app, hover, walk-through and PDF. A test makes sure no text ever says "ask an expert".
+
+### Step 1 · `timing.py` ✅
+
+| Function | Input → output | What it does |
+|---|---|---|
+| `load_windows()` | → `{tree: [PruningWindow]}` | Reads `fruit_trees_types.csv` once |
+| `tree_types()` | → list | Tree types for the dropdown (every type with a row) |
+| `season_of(day)` | date → season | From `SEASON_BY_MONTH` (northern hemisphere) |
+| `check(tree_type, today)` | → `SeasonResult` | Right season if today's season matches any row; otherwise the ⚠️ warning with all good windows. Unknown tree → error listing the known ones |
+
+### Step 2 · `photo_prep.py` ✅
+
+`prepare(photo) → (image, info)` runs eight small functions in order. Any failure raises `PhotoError` with a message written for the user.
+
+| # | Function | Input → output | Why |
+|---|---|---|---|
+| 1 | `_open()` | path or bytes → opened image | The command line gives a path, the app gives bytes. Fails clearly on empty, missing or non-image files |
+| 2 | `_check_format()` | image → format | Only `ALLOWED_FORMATS`: JPEG, PNG, HEIF (iPhone, via `pillow-heif`), WEBP |
+| 3 | `_make_upright()` | stored image → upright image | Phones store photos sideways with a "rotate" flag; without this every angle would be off by 90° |
+| 4 | `_to_rgb()` | any colour mode → RGB | Transparent areas become white, never black, so they can't look like branches |
+| 5 | `_strip_metadata()` | → same pixels, no hidden data | Removes the garden's GPS location, date and phone model |
+| 6 | `_check_size()` | → passes or fails | Longer side below `MIN_PHOTO_SIDE` (600) → "upload the original photo, not a thumbnail" |
+| 7 | `_shrink()` | → longer side ≤ `MAX_PHOTO_SIDE` (1500) | Speed and memory; same shape, every ratio and angle unchanged, never enlarged |
+| 8 | `_describe()` | → log line | e.g. `4032×3024 HEIF → 1500×1125` |
+
+All pixel coordinates later in the pipeline refer to this prepared image.
+
+### Step 3 · `tree_finder.py` 🔧
+
+`find_tree(image) → TreeMask`. Planned internal steps:
+
+| Function | Input → output | What it does |
+|---|---|---|
+| `_segment(image)` | image → label per pixel | Thresholding for plain sky, or SegFormer (`SEGMENTATION_MODEL`); keeps "tree" or "not sky" (`SEGMENTATION_MASK`) |
+| `_select_tree(mask)` | all tree pixels → our tree only | Keeps the largest shape connected to the trunk at the bottom; drops other trees, bushes, poles |
+| `_leaf_score(image, mask)` | → 0–1 | Share of green, dense pixels in the crown, for the leaf check |
+| return | `TreeMask` | mask, mask image (saved as `mask.png`), tree share of the photo, leaf score, method |
+
+### Step 4 · `leaf_check.py` ✅
+
+`check(leaf_score, season) → PhotoVerdict`: above `LEAF_SHARE_MAX` → **stop** ("come back after leaf fall", with this tree's months) · between the limits → **go**, confidence × `PARTLY_LEAFY_CONFIDENCE`, banner · below `LEAF_SHARE_BARE` → **go**.
+
+### Step 5 · `measure.py` 🔧
+
+`build_tree_parts(mask, image) → TreeParts`. Planned internal steps:
+
+| Function | Input → output | What it does |
+|---|---|---|
+| `_skeleton(mask)` | mask → 1-pixel centre lines | `skimage.morphology.skeletonize` |
+| `_split(skeleton)` | → pieces between forks and tips | One piece per branch (`skan`) |
+| `_widths(mask)` | → width at every pixel | Distance transform; thickness of each piece at its base |
+| `_find_trunk(pieces)` | → trunk | Thickest piece starting at the bottom; sets tree height (`tree_height_px`) and trunk thickness, the units for all ratios |
+| `_tilt(trunk)` | → correction angle | Lower-trunk lean ≤ `MAX_TILT_CORRECTION_DEG` → phone tilt, subtracted from every angle; more → tree leans, no correction, lower confidence. The photo is never rotated |
+| `_measure(piece)` | → length, thickness, angle, fork angle | All relative: share of tree height, share of trunk thickness, degrees |
+| `_roles(pieces)` | → trunk · leader · scaffold · side · twig | Leader continues the trunk upward; scaffolds are thicker than `MAIN_LIMB_MIN_THICKNESS`; twigs shorter than `TWIG_MAX_LENGTH` |
+| `_crown(mask)` | → `Crown` | Outline, width, trunk axis, leaf score, branch count |
+| `_clutter(mask, pieces)` | → clutter score | Crown too wide (`MAX_CROWN_WIDTH_RATIO`), second trunk, pixels not connected to our trunk (`MAX_DETACHED_SHARE`) |
+| `_quality(mask, pieces)` | → issues | no trunk · tree too small / too big · touches the edge |
+
+### Step 6 · `photo_check.py` ✅
+
+`check(tree_parts) → PhotoVerdict`: clutter above `CLUTTER_MAX` → **stop** (busy background) · quality issues or fewer than `MIN_BRANCHES` → **stop** (retake, problem named in plain words) · some clutter → **go**, confidence × `CLUTTERED_CONFIDENCE` · otherwise **go**.
+
+### Step 7 · `rules.py` 🔧
+
+`colour_branches(parts, confidence_factor) → list[BranchDecision]`, one per branch. Exact spec: `docs/rules.md` (to write). Planned stages:
+
+| Stage | What it does |
+|---|---|
+| `_structure()` | Marks trunk, leader and main limbs: never automatically 🔴 (`PROTECT_MAIN_LIMBS`) |
+| `_branch_rules()` | Water sprout (`WATER_SPROUT_MAX_DEG`) · grows into the centre (`INWARD_MIN_SHARE`) · hanging (`HANGING_MIN_DEG`) · narrow fork (`NARROW_FORK_DEG`) |
+| `_pair_rules()` | Crossing branches: the thinner one, 🟡 "?" unless obvious (`CROSSING_DEFAULT`) |
+| `_borderline()` | Inside a rule's band → 🟡 ≈ with a proposed action from the surroundings (crowded, free space, touching, shades below, thin, centre crowded) |
+| `_certainty()` | Lowest of detection confidence (× photo confidence factor), rule margin, view reliability |
+| `_colour()` | ≥ `RED_FROM` 🔴 · ≥ `YELLOW_FROM` 🟡 · else 🟢; yellow reasons and icons |
+| `_one_third_limit()` | Keeps the most certain 🔴 within `MAX_REMOVAL_SHARE` and `MAX_LARGE_CUTS`; the rest → 🟡 ⏳ "cut next year" |
+| `_cut_points()` | ✂ mark just outside the fork, `CUT_OFFSET_SHARE` along the branch |
+
+### Step 8 · `explain.py` 🔧 and `retrieve.py` 🔧
+
+| Function | Input → output | What it does |
+|---|---|---|
+| `retrieve.by_topic(topic, k=3)` | topic → up to 3 (`Source`, text) | Passages from `knowledge.csv` with that topic |
+| `explain.explain_all(decisions, parts)` | → one `Explanation` per 🔴 / 🟡 | Reviewed text for (rule, reason) from `data/explanations.json` (or `texts.py` until it exists) · branch details from `TreeParts` ("4° from vertical, grows from ③") · check → if yes / if no from `texts.py` · sources from `retrieve.by_topic()`. Green: fixed "Keep · no rule applies" |
+
+### Step 9 · `render.py` 🔧
+
+| Function | Output | Draws |
+|---|---|---|
+| `plan_image(image, parts, decisions)` | Pillow image (logs, PDF) | Coloured lines with dark outline, numbers, reason icons on 🟡, ✂ cut marks, legend |
+| `plan_figure(image, parts, decisions, explanations)` | Plotly figure (app) | The same, plus hover text (colour, %, why, proposed action) and the Original / Plan button inside the chart |
+
+### Step 10 · `report.py` 🔧
+
+`build_pdf(image, result, folder) → path` with `fpdf2`. Page 1: tree type, date, season result, bare and coloured photo side by side, summary. Page 2+: one entry per numbered branch (why, why yellow, check → action, how to cut, sources), dead-wood tip, big-branch method, all sources.
+
+### Result Checker · `verify.py` 🔧
+
+`compare(before, decisions, after) → VerificationReport`. Planned: align the "after" photo by the trunk → match branches → checks: every 🔴 gone · every 🟢 still there · 🟡 answers followed · not more than one-third removed → verdict DONE · PARTIAL · PROBLEMS.
+
+### `scripts/knowledge_base/` ✅
+
+Builds `data/knowledge.csv` from the guide PDFs (details: `docs/adding_sources.md`):
+
+| Script | Does |
+|---|---|
+| `01_download.py` | Downloads the PDFs (falls back to `curl`); lists sources to save by hand |
+| `02_extract.py` | Raw text per page → `data/_work/pages/` |
+| `03_clean.py` | Removes headers, footers, page numbers, broken words; rebuilds paragraphs |
+| `04_candidates.py` | Candidate passages of 40–250 words with topic and timing hints |
+| (05) | Review by a person or agent: keep, topic, trim |
+| `06_build_knowledge.py` | Writes `knowledge.csv` with stable ids |
+| `07_verify.py` | Checks every passage really appears on its page; prints coverage |
+| `kb_common.py` | Shared settings: sources, topics, paths |
+
+### Planned scripts 🔧
+
+| Script | Does |
+|---|---|
+| `scripts/build_explanations.py` | For each rule × reason: passages by topic → prompt → `qwen2.5:7b` (JSON, temperature 0) → `data/explanations.json` for the team to review |
+| `scripts/evaluate.py` | Runs the pipeline on the test photos: agreement with the hand-coloured reference, consistency across angles, whether "90 % sure" is right ~90 % of the time |
+
+### `tests/` ✅
+
+`pytest` from the project folder. **46 passing tests** for the built parts and **36 spec tests** for the steps not built yet: those are marked as expected failures (`x`), describe what the step must do, and turn green by themselves once it is built.
+
+| File | Kind | Checks |
+|---|---|---|
+| `conftest.py` | helpers | Generated test photos (bare tree against the sky, leafy tree), a **hand-made `TreeParts`** with one example for every rule, the "not built yet" marker |
+| `test_photo_prep.py` | real | Upright, shrink with same shape, small kept, metadata removed, RGB, transparent → white, HEIC, bytes = file, clear messages for tiny / text / GIF / missing / empty |
+| `test_timing.py` | real | Right / wrong season, warning months, cherry in summer, unknown tree, month → season |
+| `test_leaf_check.py`, `test_photo_check.py` | real | Go · go with lower confidence · stop, with the right messages |
+| `test_parameters.py`, `test_texts.py`, `test_data.py` | real | Shares between 0 and 1, limits in order, guide limits; every yellow reason has icon / check / both actions, no "expert"; data files complete |
+| `test_main.py` | real + spec | Runs until the first unbuilt step · full run returns a plan · wrong season still gives a plan with the warning |
+| `test_tree_finder.py` | spec | Trunk is tree, sky isn't; leaf score low when bare, high when leafy |
+| `test_measure.py` | spec | One trunk, relative values, angles from vertical, small tilt corrected, same ratios on a bigger photo |
+| `test_rules.py` | spec | Water sprout 🔴 with cut mark · hanging 🔴 · thinner crossing 🟡 ? · narrow fork 🟡 · 19° 🟡 borderline with action · plain 🟢 · trunk / leader / limbs never 🔴 · one-third limit · lower photo confidence → lower certainty |
+| `test_retrieve.py`, `test_explain.py` | spec | Passages with source and page; 🔴 has how to cut, 🟡 has check + both actions, no "expert" |
+| `test_render.py`, `test_report.py`, `test_verify.py` | spec | Plan image size, valid PDF, DONE / PARTIAL / PROBLEMS |
+
 ## Frontend communication
 
 ### The pieces
@@ -518,7 +740,7 @@ Files: logs/20261128-1630/
 |---|---|---|
 | **Browser** | User's browser at `localhost:8501` (or the laptop's address on the same Wi-Fi for a phone) | Streamlit server, over a websocket that Streamlit manages |
 | **Streamlit server** | One Python process running `app.py` | Browser · `pruneguide/` functions (normal Python calls) |
-| **Pipeline** (`pruneguide/`) | Same Python process | Segmentation and embedding models in memory · Ollama over HTTP |
+| **Pipeline** (`pruneguide/`) | Same Python process | Segmentation model in memory · Ollama over HTTP (explanation build only) |
 | **Ollama** | Separate local server at `localhost:11434` | Pipeline only |
 
 No custom API is needed: Streamlit handles browser ↔ Python, and the only HTTP call we make ourselves is to Ollama.
@@ -527,7 +749,7 @@ No custom API is needed: Streamlit handles browser ↔ Python, and the only HTTP
 
 - **Every user action reruns `app.py` from top to bottom.** A button that was clicked returns `True` on that rerun.
 - **`st.session_state` is the app's memory** between reruns. Results are stored there and read back, never recomputed on a simple click.
-- **Slow things load once:** `@st.cache_resource` for the segmentation model, embedding model, passages and explanation texts.
+- **Slow things load once:** `@st.cache_resource` for the segmentation model, the guide passages and the explanation texts.
 - **Per-photo results are cached by the photo's hash** (`@st.cache_data`), so the same photo is never analysed twice.
 
 ### Screens and what is stored
@@ -567,34 +789,35 @@ Hover and the Original/Plan button run **entirely in the browser**, so they are 
 
 ## Next steps
 
+### Done
+
+- [x] Architecture, knowledge base (`knowledge.csv`, `fruit_trees_types.csv`) and the knowledge-base scripts, on GitHub
+- [x] `main.py` pipeline, `models.py`, `parameters.py`, `texts.py`
+- [x] Steps 1, 2, 4, 6 built and tested: `timing.py`, `photo_prep.py`, `leaf_check.py`, `photo_check.py`
+- [x] `tests/`: real tests for the built steps, spec tests for the rest (see *Scripts → tests*)
+
 ### Now
 
 - [ ] Spot-check `data/fruit_trees_types.csv` (all 11 rows) and 5–10 rows of `data/knowledge.csv` against the PDFs
-- [ ] Commit and push the knowledge base, scripts and docs (nothing is on GitHub yet)
-- [ ] Write `pruneguide/models.py` with `TreeParts`, `Branch` and `BranchDecision`, and agree on it
 - [ ] Take 5–10 leafless tree photos: plain sky, whole tree, one tree from 3–4 angles, plus one simulated "after" photo
-- [ ] Set up the environment: pin versions in `requirements.txt`, `ollama pull qwen2.5:7b`, check speed on the demo laptop
+- [ ] `ollama pull qwen2.5:7b` and check its speed on the demo laptop
 
-### Build
+### Build (each step is done when its spec tests in `tests/` pass)
 
-- [ ] Fill in `pruneguide/parameters.py` (created with start values) as the rules get built
-- [ ] Detection test: thresholding vs. SegFormer ("tree" and "not sky") on the real photos → pick the method
-- [ ] `measure.py`: mask → skeleton → `TreeParts` with roles, ratios and the quality check
-- [ ] `docs/rules.md` (one card per rule) → tests on hand-written `TreeParts` → `rules.py` with certainty, yellow reasons, borderline actions, big-cut list and the one-third limit
-- [ ] App skeleton: tree type, season from today's date, photo upload with photo tips, photo decision tree messages
-- [ ] Plotly overlay from a hand-written `TreeParts`: colours, numbers, cut marks, hover with certainty and reason, Original / Plan button
-- [ ] Guide search: index `knowledge.csv`, `retrieve()`
-- [ ] Explanations: generate the ~20 rule × reason texts with the LLM, review and fix them, save as the cache; template fallback
-- [ ] Walk-through (all 🔴, then all 🟡 with check → action), reason icons and the dead-wood tip
-- [ ] PDF export (`report.py`): bare + coloured photo, per-branch entries with why-yellow and check → action
-- [ ] Connect: real photo → detection → rules → interactive plan, end to end
+- [ ] `tree_finder.py` (step 3): thresholding vs. SegFormer ("tree" and "not sky") on real photos → pick the method
+- [ ] `measure.py` (step 5): mask → skeleton → `TreeParts` with roles, ratios, tilt correction, crown, clutter
+- [ ] `docs/rules.md` (one card per rule) → `rules.py` (step 7)
+- [ ] `retrieve.py` + `explain.py` (step 8); `scripts/build_explanations.py` → review → `data/explanations.json`
+- [ ] `render.py` (step 9): coloured image + Plotly overlay with hover, reason icons, Original / Plan button
+- [ ] `report.py` (step 10): the PDF
+- [ ] App (`app.py` or the HTML frontend, to be agreed with Denys): screens, walk-through, dead-wood tip
+- [ ] Connect: real photo → plan, end to end
 
 ### Finish
 
-- [ ] Result Checker matching ("after" photo: red branches gone, green ones still there)
-- [ ] Result Checker screen with verdict and sources
-- [ ] Colour 2–3 photos by hand following the guides (reference); tune thresholds; measure accuracy, angle consistency and whether "90 % sure" is right ~90 % of the time
-- [ ] Save `TreeParts` for the demo photos (safety net); README with setup steps
+- [ ] `verify.py` + Result Checker screen
+- [ ] Colour 2–3 photos by hand (reference); `scripts/evaluate.py`: accuracy, angle consistency, certainty check; tune parameters
+- [ ] Save `TreeParts` for the demo photos (safety net)
 - [ ] Slides, demo rehearsal, backup video
 
 ## Risks

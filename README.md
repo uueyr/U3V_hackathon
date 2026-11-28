@@ -44,6 +44,12 @@ python main.py path/to/tree.jpg --tree apple --date 2026-02-15   # pretend anoth
 
 Steps that are not built yet stop the run with a message pointing at their file.
 
+```bash
+pytest          # run all tests
+```
+
+Tests for steps that are not built yet are marked as expected failures (`x`); they describe what each step must do and turn green by themselves once it is built.
+
 ## Repository
 
 ```
@@ -57,6 +63,7 @@ data/
   knowledge.csv         guide passages with source and page
   fruit_trees_types.csv tree types and their pruning seasons
 scripts/knowledge_base/ builds knowledge.csv from the guide PDFs
+tests/                  one test file per step; tests for unbuilt steps double as their spec
 docs/
   architecture_high_level.md   how everything works and why
   adding_sources.md            how to add a new guide to the knowledge base

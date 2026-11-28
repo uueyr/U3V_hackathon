@@ -28,7 +28,11 @@ CLUTTERED_CONFIDENCE = 0.8      # tuned · confidence multiplier for branches ne
 MAX_CROWN_WIDTH_RATIO = 1.5     # tuned · crown wider than 1.5 × tree height → probably merged with another tree
 MAX_DETACHED_SHARE = 0.15       # tuned · share of tree pixels not connected to our trunk
 
-MAX_PHOTO_SIDE = 1500            # pixels of the processed photo (processing size, not a decision value)
+# Photo preparation (photo_prep.py). Pixel sizes here only set the processing size,
+# they are never used for decisions.
+MAX_PHOTO_SIDE = 1500           # longer side after shrinking; larger photos are shrunk, smaller ones kept
+MIN_PHOTO_SIDE = 600            # longer side below this → too little detail, ask for a larger photo
+ALLOWED_FORMATS = ("JPEG", "PNG", "HEIF", "WEBP")   # HEIF = iPhone photos (.heic), via pillow-heif
 
 # Quality check: when a photo is not usable and the user is asked to retake it
 MIN_BRANCHES = 5                # tuned · fewer detected branches → retake
@@ -88,8 +92,27 @@ CUT_OFFSET_SHARE = 0.03         # tuned · cut mark this far from the fork (outs
 MAX_YELLOWS_IN_WALKTHROUGH = None   # None = show all
 
 # ── Models ────────────────────────────────────────────────────────────────────
-SEGMENTATION_MODEL = "nvidia/segformer-b2-finetuned-ade-512-512"
-SEGMENTATION_MASK = "not_sky"   # "not_sky" or "tree": test both on real photos
+SEGMENTATION_MODEL = "nvidia/segformer-b2-finetuned-ade-512-512"   # Tree Finder AI (tree_finder.py)
+
+# ── Tree Finder (tree_finder.py) ──────────────────────────────────────────────
+# Class names are SegFormer's ADE20K labels (lower case).
+TREE_CLASSES = ("tree", "palm")                 # always kept as tree
+SKY_CLASSES = ("sky",)                          # always removed
+BACKGROUND_CLASSES = (                          # always removed: ground, buildings, objects behind the tree
+    "grass", "earth", "field", "road", "sidewalk", "path", "floor", "sand",
+    "water", "sea", "river", "mountain", "hill", "rock",
+    "building", "house", "skyscraper", "wall", "fence", "railing",
+    "car", "person",
+)
+#   Every other class ("plant", "flower", "pole", …) counts as "unclear": kept only right next to
+#   tree pixels, because thin bare twigs are sometimes labelled as something else.
+NEAR_TREE_SHARE = 0.02          # tuned · "right next to" = within 2 % of the photo's longer side
+CLOSE_GAPS_SHARE = 0.004        # tuned · close gaps up to 0.4 % of the longer side (broken thin branches)
+MIN_TREE_PART_SHARE = 0.01      # tuned · a separate shape must cover ≥ 1 % of the photo to count as a tree
+
+# Leaf score: a tree pixel counts as "leaf" if its colour is green enough (HSV colour space)
+LEAF_HUE_RANGE = (60, 170)      # degrees on the colour wheel: yellow-green … blue-green
+LEAF_MIN_SATURATION = 0.20      # 0 = grey, 1 = pure colour; bark and grey sky are below this
+LEAF_MIN_BRIGHTNESS = 0.15      # very dark pixels are ignored (shadows)
 LLM_MODEL = "qwen2.5:7b"        # via Ollama
-EMBED_MODEL = "BAAI/bge-small-en-v1.5"
 LLM_TIMEOUT_S = 20

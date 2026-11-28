@@ -78,8 +78,8 @@ def analyse_photo(photo: Path | bytes, tree_type: str, today: date | None = None
     log(1, "Season check", "timing.py", t, r.season.summary)
 
     t = time.perf_counter()
-    image = photo_prep.prepare(photo)
-    log(2, "Prepare photo", "photo_prep.py", t, f"{image.size[0]}×{image.size[1]} px")
+    image, photo_info = photo_prep.prepare(photo)
+    log(2, "Prepare photo", "photo_prep.py", t, photo_info)
 
     t = time.perf_counter()
     r.mask = tree_finder.find_tree(image)
@@ -142,7 +142,7 @@ def finish(r: PlanResult, status: str) -> PlanResult:
 
 def check_result(before: PlanResult, after_photo: Path | bytes) -> Any:
     """Result Checker: the 'after' photo goes through steps 2, 3, 5 once each, then verify.py."""
-    image = photo_prep.prepare(after_photo)
+    image, _ = photo_prep.prepare(after_photo)
     after_mask = tree_finder.find_tree(image)
     after_parts = measure.build_tree_parts(after_mask, image)
     return verify.compare(before.tree_parts, before.decisions, after_parts)
