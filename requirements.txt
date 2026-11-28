@@ -1,0 +1,17 @@
+# Core (installed)
+pydantic==2.14.4
+pillow==13.0.0
+numpy==2.5.5
+
+# Knowledge-base pipeline (scripts/knowledge_base)
+pypdf==7.2.0
+cryptography==50.0.2
+
+# To add (and pin) when the matching module is built:
+# opencv-python, scikit-image, skan, scipy   → tree_finder.py, measure.py
+# torch, transformers                        → tree_finder.py (SegFormer)
+# sentence-transformers, faiss-cpu           → retrieve.py
+# ollama                                     → scripts/build_explanations.py
+# plotly, streamlit                          → render.py, app.py
+# fpdf2                                      → report.py
+# pytest                                     → tests/
