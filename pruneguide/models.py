@@ -176,6 +176,16 @@ class Explanation(BaseModel):
     sources: list[Source] = Field(default_factory=list)
 
 
+# ── Ask about this branch (ask.py) ───────────────────────────────────────────
+class Answer(BaseModel):
+    rule: str                         # the rule that decided this branch, set by code
+    decision: str                     # "Cut" · "Be careful" · "Keep", set by code
+    text: str                         # the model's answer (or a fixed text if it can't be used)
+    ai_written: bool                  # False → fixed text, no model output shown
+    label: str                        # warning shown with the answer
+    passages: list[tuple[Source, str]] = Field(default_factory=list)   # what the model was given
+
+
 # ── Result Checker (verify.py) ───────────────────────────────────────────────
 class ChecklistItem(BaseModel):
     item: str

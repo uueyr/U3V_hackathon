@@ -80,6 +80,58 @@ SEEN = {
     "inward_group": "This bunch of thin shoots seems to grow into the middle of the tree.",
 }
 
+# Why it matters, one sentence per rule (from the guides listed in RULE_SOURCES)
+WHY = {
+    "R1_water_sprout": "Shoots like this give little fruit and shade the middle of the tree.",
+    "R2_hanging": "Branches like this shade the ones below.",
+    "R3_crossing": "Branches that rub can damage each other.",
+    "R4_inward": "It blocks light from the middle of the tree.",
+    "R6_competitor": "It competes with the main stem and crowds the top of the tree.",
+}
+WHY["group_up"], WHY["group_down"], WHY["inward_group"] = WHY["R1_water_sprout"], WHY["R2_hanging"], WHY["R4_inward"]
+
+# The rule every answer points to (added by code, never by the language model)
+RULE_NAMES = {
+    "R1_water_sprout": "Rule 1 · Shoot growing straight up",
+    "R2_hanging": "Rule 2 · Hanging branch",
+    "R3_crossing": "Rule 3 · Crossing branches",
+    "R4_inward": "Rule 4 · Growing toward the middle",
+    "R5_narrow_fork": "Rule 5 · Tight V",
+    "R6_competitor": "Rule 6 · Competing with the main stem",
+    "SG_chunk": "Rule 7 · Bunch of thin shoots",
+    "NONE": "No rule applies: keep it",
+}
+
+# Facts every answer gets, whatever the search finds (nebraska_p8_removal_limit_2, nebraska_p8_narrow_crotch,
+# nebraska_p2_water_sprouts): the model must not guess limits or seasons
+ASK_FACTS = ["In one year never remove more than one third of the tree, and at most 3 large branches.",
+             "Straight-up shoots and dead or diseased wood can be removed at any time of year."]
+
+# "Ask about this branch" (ask.py)
+ASK_LABEL = "AI answer, can be wrong. The plan comes from the rules."
+ASK_NOT_COVERED = "Our guides don't cover this. Follow the check shown for this branch."
+ASK_OFFLINE = "The AI answer isn't available right now. Here are the guide passages."
+# "When can I cut?" is answered by code from the pruning calendar, never by the model
+ASK_WHEN_WORDS = (r"\b(season|summer|winter|spring|autumn|january|february|march|april|june|july|august|september|"
+                  r"october|november|december|month|months|time of (the )?year|in (the )?fall|"
+                  r"when (can|should|do|to|is|would)|(cut|prune|do (it|this)) (right )?(now|today))\b")
+ASK_WHEN_LABEL = "From the pruning calendar, not written by AI."
+ASK_WHEN_KEEP = "Keep this branch, so there is no cutting date for it."
+ASK_WHEN_ANY_TIME = "This is a straight-up shoot: you can cut it at any time of year."
+ASK_WHEN_MONTHS = "Best time to prune {tree}: {months}. {today} Dead, broken or diseased wood can be removed any time."
+ASK_WHEN_UNKNOWN = "Follow the pruning months shown with your plan. Dead, broken or diseased wood can be removed any time."
+ASK_WHEN_GOOD, ASK_WHEN_BAD = "Today is in that time.", "Today is not in that time, so wait."
+ASK_WHEN_CHECK_FIRST = "Do the check first: cut only if it says so."
+ASK_WHEN_SOURCE = "nebraska_p2_water_sprouts"
+
+ASK_SYSTEM = """You answer a beginner's question about ONE branch of their fruit tree.
+Rules:
+- The decision for this branch is fixed. Never change it, never soften it, never decide differently.
+- Use only the facts below and the guide passages. Add nothing from your own knowledge.
+- If they don't answer the question, reply exactly: """ + ASK_NOT_COVERED + """
+- At most 3 short sentences, everyday words.
+- Never send the user to someone else for advice."""
+
 DEPTH_CHECKS = {
     "crossing": {
         "check": "Does it touch or rub the other branch? Look for scraped bark.",

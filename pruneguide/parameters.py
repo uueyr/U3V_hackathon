@@ -193,6 +193,9 @@ TRUNK_ZONE = 0.40               # tuned · looked for in the lowest 40 % of the 
 TRUNK_CORRIDOR = 1.8            # tuned · column kept around the trunk: 1.8 × the trunk's width
 LIMB_RISE = 0.10                # tuned · a piece beside the trunk rising less than 10 % of the tree is ground
 
-# ── Explanation texts (written once, offline: scripts/build_explanations.py) ──
-LLM_MODEL = "qwen2.5:7b"        # via Ollama
-LLM_TIMEOUT_S = 20
+# ── Ask about this branch (ask.py): search the guides, answer with a local model ──
+OLLAMA_URL = "http://localhost:11434"
+LLM_MODEL = "qwen2.5:3b"        # writes the answer
+EMBED_MODEL = "nomic-embed-text"   # turns passages and questions into vectors for the search
+LLM_TIMEOUT_S = 90              # the first answer after a photo includes loading the model
+ASK_PASSAGES = 3                # passages found by the question, besides the branch's own rule passages

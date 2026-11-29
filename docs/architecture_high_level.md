@@ -354,6 +354,18 @@ Geometry can't see whether a branch is dead, so for now the app shows a fixed ti
 
 An AI dead-wood check (vision model on each branch) is a possible later add-on; it would only ever add 🟡, never 🔴.
 
+## Ask about this branch (RAG)
+
+`pruneguide/ask.py`, called by the web app (not a `main.py` step). Built; no screen yet.
+
+| Step | What |
+|---|---|
+| Retrieve | The question is turned into a vector (`nomic-embed-text`) and the closest guide passages are added to the branch's own rule passages |
+| Answer | `qwen2.5:3b` writes from those passages, the branch's fixed texts and two fixed facts (yearly limit, any-time cuts) |
+| Frame | Code adds the rule, the decision, the passages and the warning "AI answer, can be wrong" |
+
+The model never decides: colours come from `rules.py`. Questions about **when** to cut are answered by code from the pruning calendar, because the model got one wrong. **Known weakness:** the model can still answer other questions wrongly. Test: `tests/realtests/ask_examples.py`.
+
 ## Models
 
 Every model is pre-trained and runs locally: **no training, no API keys, no internet at demo time.** Model names are set in `parameters.py`, so switching is one line.

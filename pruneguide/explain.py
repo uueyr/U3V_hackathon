@@ -77,6 +77,9 @@ def _explain(d: BranchDecision, branch: Branch | None) -> Explanation:
         action, how = texts.NEXT_YEAR_CHECK, texts.YELLOW[reason]["action"]
         ids += texts.NEXT_YEAR_SOURCES
 
+    if texts.WHY.get(key):
+        why = f"{why} {texts.WHY[key]}"
+
     sources = [_source(_knowledge()[i]) for i in ids if i in _knowledge()]
     if not sources and d.topic:
         sources = [source for source, _ in passages_for(d.topic, 2)]
