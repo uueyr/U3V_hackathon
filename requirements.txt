@@ -17,7 +17,10 @@ scikit-image==0.26.0
 pypdf==7.2.0
 cryptography==50.0.2
 
+# Web app (server.py)
+fastapi==0.165.0
+uvicorn==0.55.0
+python-multipart==0.0.34
+
 # To add (and pin) when the matching module is built:
-# ollama                                     → scripts/build_explanations.py
-# plotly, streamlit                          → render.py, app.py
 # fpdf2                                      → report.py

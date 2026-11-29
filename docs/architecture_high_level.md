@@ -823,7 +823,7 @@ Builds `data/knowledge.csv` from the guide PDFs (details: `docs/adding_sources.m
 
 ## Frontend communication
 
-*Planned, not built. Streamlit or a small server for the HTML frontend is still to be decided.*
+**Built:** `server.py` (FastAPI, only on this computer) serves the HTML page in `frontend/` with three requests: `GET /api/info`, `POST /api/analyse` (photo + tree type → `main.analyse_photo()`), `POST /api/ask` (question about one branch → `ask.py`). One photo is analysed at a time. The Streamlit design below was **not** used.
 
 ### The pieces
 

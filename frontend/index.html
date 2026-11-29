@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Preview a photo of your fruit tree and follow the PruneGuide workflow.">
+    <meta name="description" content="Upload a photo of your bare fruit tree and see which branches to cut, check or keep.">
     <title>PruneGuide | Fruit tree pruning</title>
     <link rel="stylesheet" href="style.css">
     <script src="app.js" defer></script>
@@ -17,12 +17,12 @@
     </header>
     <main class="shell">
       <ol class="steps" aria-label="Pruning progress" role="list">
-        <li aria-current="step"><span aria-hidden="true">1</span>Upload Photo</li>
-        <li><span aria-hidden="true">2</span>Review Branches</li>
-        <li><span aria-hidden="true">3</span>Verify Pruning</li>
+        <li id="step-upload" aria-current="step"><span aria-hidden="true">1</span>Upload photo</li>
+        <li id="step-review"><span aria-hidden="true">2</span>Review branches</li>
+        <li><span aria-hidden="true">3</span>Verify pruning (planned)</li>
       </ol>
       <h1>Upload a tree photo</h1>
-      <p class="intro">Select the tree type and current season, then add a clear photo of the whole tree.</p>
+      <p class="intro">Select the tree type, then add a clear photo of the whole tree without leaves.</p>
 
       <div class="photo-grid">
         <section class="panel" aria-labelledby="upload-title">
@@ -40,15 +40,6 @@
                 <option value="quince">Quince</option>
               </select>
             </label>
-            <label for="season">Current season
-              <select id="season" name="season">
-                <option value="">Select a season</option>
-                <option value="spring">Spring</option>
-                <option value="summer">Summer</option>
-                <option value="autumn">Autumn</option>
-                <option value="winter">Winter</option>
-              </select>
-            </label>
           </div>
           <div class="drop-zone" id="drop-zone">
             <div id="upload-prompt">
@@ -56,73 +47,55 @@
               <p>Drag and drop a photo here</p>
             </div>
             <figure id="preview" hidden>
-              <img id="preview-image" class="preview-media" alt="Original selected tree photo">
-              <canvas id="preview-lines" class="preview-media" role="img" aria-label="Selected tree photo with detected edges outlined" hidden></canvas>
+              <img id="preview-image" class="preview-media" alt="Selected tree photo">
               <figcaption id="filename"></figcaption>
             </figure>
-            <input type="file" id="photo" accept="image/*" hidden>
+            <input type="file" id="photo" accept="image/*,.heic,.heif" hidden>
             <div class="upload-actions">
-              <button class="button" id="choose" type="button" aria-describedby="photo-tip">Choose photo</button>
-              <button class="button button-secondary" id="toggle-lines" type="button" aria-controls="preview" disabled>Show edges (not AI)</button>
+              <button class="button button-secondary" id="choose" type="button" aria-describedby="photo-tip">Choose photo</button>
+              <button class="button" id="analyse" type="button" disabled>Make my plan</button>
               <button class="button button-secondary" id="remove" type="button" hidden>Remove photo</button>
             </div>
           </div>
           <p id="status" class="status" role="status"></p>
-          <p class="note">Your photo stays on this device.</p>
+          <p class="note">Your photo is analysed on this computer and not sent anywhere.</p>
           <div class="photo-tips" id="photo-tip">
             <h3>Photo tips</h3>
-            <ul>
-              <li><span aria-hidden="true">⛶</span>Frame the whole leafless tree, including the trunk base.</li>
-              <li><span aria-hidden="true">☀</span>Use daylight and a plain background, such as open sky.</li>
-              <li><span aria-hidden="true">◎</span>Hold the phone level and keep the branches in focus.</li>
+            <ul id="tips">
+              <li>Take the photo when the tree has no leaves.</li>
+              <li>Get the whole tree in, with the bottom of the trunk.</li>
+              <li>Stand 5–10 m away, with sky or a plain wall behind.</li>
+              <li>Upload the original photo, not one sent through a messenger.</li>
             </ul>
           </div>
         </section>
 
-        <section class="panel" aria-labelledby="photo-title">
-          <h2 id="photo-title">Example branch review</h2>
-          <p class="panel-description">Green branches stay, yellow branches need a closer look, and red branches are marked for pruning.</p>
-          <figure class="pruning-example">
-            <a href="pruning-example.png" aria-label="View the full-size branch review example">
-              <img src="pruning-example.png" width="1060" height="1060" alt="Sample tree with green branches to keep, two yellow branches to check first, and red branches marked for pruning">
-            </a>
-            <figcaption class="legend">
-              <span><i class="swatch keep" aria-hidden="true"></i>Keep (green)</span>
-              <span><i class="swatch caution" aria-hidden="true"></i>Check first (yellow)</span>
-              <span><i class="swatch prune" aria-hidden="true"></i>Prune (red)</span>
-            </figcaption>
+        <section class="panel" aria-labelledby="plan-title">
+          <h2 id="plan-title">Your pruning plan</h2>
+          <p class="legend">
+            <span><i class="swatch prune" aria-hidden="true"></i>Cut</span>
+            <span><i class="swatch caution" aria-hidden="true"></i>Be careful</span>
+            <span><i class="swatch keep" aria-hidden="true"></i>Keep</span>
+          </p>
+          <p id="empty" class="panel-description">Choose a photo and press “Make my plan”. It can take up to a minute.</p>
+          <div id="messages"></div>
+          <div class="views" id="views" role="group" aria-label="Which picture to show" hidden>
+            <button type="button" class="button button-secondary" data-view="image" aria-pressed="true">Plan</button>
+            <button type="button" class="button button-secondary" data-view="mask_image" aria-pressed="false">Mask</button>
+            <button type="button" class="button button-secondary" data-view="photo_image" aria-pressed="false">Photo</button>
+          </div>
+          <p id="view-note" class="sources" hidden>Pink = what the AI recognised as your tree. Only pink parts can be judged.</p>
+          <figure id="plan" hidden>
+            <a id="plan-link" target="_blank" rel="noopener"><img id="plan-image" alt="Your tree"></a>
           </figure>
-          <details class="branch-guide" open>
-            <summary>What to do with yellow branches</summary>
-            <p>Check the branch at the tree before deciding whether to cut, keep, or leave it for another year.</p>
-            <dl>
-              <dt>Unclear from the photo</dt>
-              <dd>Does the shoot grow straight up from a bigger branch? If yes, cut it off where it starts. If not, keep it. A drooping branch: cut it back only if it rests on or shades the branches below.</dd>
-              <dt>Borderline growth</dt>
-              <dd>Is it touching or squeezed against other branches? If yes, cut it. If it has room, keep it.</dd>
-              <dt>Crossing or inward growth</dt>
-              <dd>If two branches touch or rub, cut off the thinner one. Stand under the tree to see if a branch really points to the middle.</dd>
-              <dt>Tight V</dt>
-              <dd>Is there a crack, or a deep crease where the bark folds inward? If yes, cut off the thinner branch. If not, keep it, and wedge a short stick into the V while the branch still bends.</dd>
-              <dt>Too much to remove this year</dt>
-              <dd>Leave the marked branch until next year. Never remove more than one third of the tree, or more than three big branches, in a year.</dd>
-              <dt>A big branch</dt>
-              <dd>Cut it only if it clearly causes the problem it was marked for: shading the middle, or hanging over the branches below.</dd>
-            </dl>
-            <details class="large-cut">
-              <summary>How to make a large cut</summary>
-              <ol>
-                <li>Make a shallow cut from underneath, a short distance from the trunk.</li>
-                <li>Cut through from above, slightly farther out, to remove the limb.</li>
-                <li>Remove the remaining stub just outside the raised branch collar. Leave the collar intact and skip wound paint.</li>
-              </ol>
-            </details>
-            <p><strong>Check for dead wood separately.</strong> Look for broken branches, dark sunken bark, or gummy dead patches.</p>
-            <p class="note">A season warning applies to the whole plan. Branch colours stay the same.</p>
-          </details>
+          <p id="summary" class="summary"></p>
+          <ul id="branches" class="branches"></ul>
+          <div id="always" hidden>
+            <p id="dead-wood"></p>
+          </div>
         </section>
       </div>
-      <p class="note workflow-note">This page previews your photo locally. In the planned workflow, AI detects branches automatically, guide-based rules assign colours, and an after photo is checked against the pruning plan.</p>
+      <p class="note workflow-note">AI finds the tree, rules from university pruning guides decide, and every branch names its guide. The advice is not checked by a gardener.</p>
 
     </main>
   </body>

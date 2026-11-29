@@ -1,130 +1,251 @@
-const photo = document.querySelector('#photo');
-const dropZone = document.querySelector('#drop-zone');
-const prompt = document.querySelector('#upload-prompt');
-const preview = document.querySelector('#preview');
-const previewImage = document.querySelector('#preview-image');
-const previewLines = document.querySelector('#preview-lines');
-const toggleLines = document.querySelector('#toggle-lines');
-const filename = document.querySelector('#filename');
-const choose = document.querySelector('#choose');
-const remove = document.querySelector('#remove');
-const status = document.querySelector('#status');
+const $ = (selector) => document.querySelector(selector);
 
+const photo = $('#photo');
+const tree = $('#tree-type');
+const dropZone = $('#drop-zone');
+const uploadPrompt = $('#upload-prompt');
+const preview = $('#preview');
+const previewImage = $('#preview-image');
+const filename = $('#filename');
+const choose = $('#choose');
+const analyse = $('#analyse');
+const remove = $('#remove');
+const status = $('#status');
+
+let chosenFile;
 let previewUrl;
-let selection = 0;
+let runId;
+let pictures = {}; // plan, mask and plain photo of the current result
+let request = 0; // answers to an older photo are ignored
 
-function drawOutlines(image) {
-  const scale = Math.min(1, 900 / Math.max(image.naturalWidth, image.naturalHeight));
-  const width = Math.max(1, Math.round(image.naturalWidth * scale));
-  const height = Math.max(1, Math.round(image.naturalHeight * scale));
-  previewLines.width = width;
-  previewLines.height = height;
-
-  const context = previewLines.getContext('2d');
-  context.drawImage(image, 0, 0, width, height);
-  const frame = context.getImageData(0, 0, width, height);
-  const pixels = frame.data;
-  const lightness = new Float32Array(width * height);
-
-  for (let index = 0; index < lightness.length; index++) {
-    const offset = index * 4;
-    lightness[index] = 0.2126 * pixels[offset] + 0.7152 * pixels[offset + 1]
-      + 0.0722 * pixels[offset + 2];
-  }
-
-  for (let y = 1; y < height - 1; y++) {
-    for (let x = 1; x < width - 1; x++) {
-      const index = y * width + x;
-      const horizontal = lightness[index + 1] - lightness[index - 1];
-      const vertical = lightness[index + width] - lightness[index - width];
-      if (horizontal ** 2 + vertical ** 2 < 45 ** 2) continue;
-
-      const offset = index * 4;
-      pixels[offset] = 70;
-      pixels[offset + 1] = 220;
-      pixels[offset + 2] = 255;
-    }
-  }
-
-  context.putImageData(frame, 0, 0);
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text; // text only: nothing from the server is read as HTML
+  if (className) node.className = className;
+  return node;
 }
 
-function setLinesVisible(visible) {
-  previewImage.hidden = visible;
-  previewLines.hidden = !visible;
-  toggleLines.textContent = visible ? 'Show original' : 'Show edges (not AI)';
+function say(message, isError = false) {
+  status.textContent = message;
+  if (isError) status.dataset.error = '';
+  else delete status.dataset.error;
 }
 
-async function showPhoto(file) {
-  const request = ++selection;
-  delete status.dataset.error;
-  status.textContent = '';
+function setStep(id) {
+  for (const step of ['step-upload', 'step-review']) {
+    if (step === id) $(`#${step}`).setAttribute('aria-current', 'step');
+    else $(`#${step}`).removeAttribute('aria-current');
+  }
+}
+
+function updateButtons() {
+  analyse.disabled = !(chosenFile && tree.value);
+}
+
+function clearPlan() {
+  request += 1;
+  runId = undefined;
+  analyse.textContent = 'Make my plan';
+  $('#messages').replaceChildren();
+  $('#branches').replaceChildren();
+  $('#summary').textContent = '';
+  $('#plan').hidden = true;
+  $('#views').hidden = true;
+  $('#view-note').hidden = true;
+  pictures = {};
+  $('#always').hidden = true;
+  $('#empty').hidden = false;
+  setStep('step-upload');
+}
+
+function showPhoto(file) {
   if (!file) return;
-  if (file.type && !file.type.startsWith('image/')) {
-    status.dataset.error = '';
-    status.textContent = 'Choose an image file, such as a JPEG or PNG.';
+  const isHeic = /\.(heic|heif)$/i.test(file.name);
+  if (file.type && !file.type.startsWith('image/') && !isHeic) {
+    say('Choose an image file, such as a JPEG or an iPhone photo.', true);
     return;
   }
-
-  const url = URL.createObjectURL(file);
-  const image = new Image();
-  image.src = url;
-
-  try {
-    await image.decode();
-  } catch {
-    URL.revokeObjectURL(url);
-    if (request === selection) {
-      status.dataset.error = '';
-      status.textContent = 'This photo could not be opened. Try a JPEG or PNG.';
-    }
-    return;
-  }
-
-  if (request !== selection) {
-    URL.revokeObjectURL(url);
-    return;
-  }
-
+  clearPlan();
+  chosenFile = file;
   if (previewUrl) URL.revokeObjectURL(previewUrl);
-  previewUrl = url;
-  previewImage.src = url;
-  drawOutlines(image);
-  setLinesVisible(false);
-  toggleLines.disabled = false;
+  previewUrl = URL.createObjectURL(file);
+  // some browsers can't show HEIC; the app can still analyse it
+  previewImage.hidden = false;
+  previewImage.onerror = () => { previewImage.hidden = true; };
+  previewImage.src = previewUrl;
   filename.textContent = file.name;
-  prompt.hidden = true;
+  uploadPrompt.hidden = true;
   preview.hidden = false;
   remove.hidden = false;
   choose.textContent = 'Replace photo';
-  status.textContent = 'Photo preview ready.';
+  updateButtons();
+  say(tree.value ? 'Photo ready.' : 'Photo ready. Now choose the tree type.');
 }
 
-toggleLines.addEventListener('click', () => setLinesVisible(previewLines.hidden));
+function removePhoto() {
+  clearPlan();
+  chosenFile = undefined;
+  URL.revokeObjectURL(previewUrl);
+  previewUrl = undefined;
+  previewImage.onerror = null;
+  previewImage.removeAttribute('src');
+  filename.textContent = '';
+  preview.hidden = true;
+  uploadPrompt.hidden = false;
+  remove.hidden = true;
+  choose.textContent = 'Choose photo';
+  updateButtons();
+  say('Photo removed.');
+  choose.focus();
+}
 
+async function post(url, options) {
+  const response = await fetch(url, { method: 'POST', ...options });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Something went wrong.');
+  return data;
+}
+
+async function makePlan() {
+  clearPlan();
+  const mine = request;
+  const body = new FormData();
+  body.append('photo', chosenFile);
+  body.append('tree', tree.value);
+  analyse.disabled = true;
+  analyse.textContent = 'Looking at your tree…';
+  say('Finding your tree and its branches. This can take up to a minute.');
+  try {
+    const plan = await post('/api/analyse', { body });
+    if (mine !== request) return;
+    showPlan(plan);
+    say(plan.image ? 'Your plan is ready.' : 'We could not make a plan from this photo.', !plan.image);
+  } catch (error) {
+    if (mine === request) say(error.message === 'Failed to fetch' ? 'The app is not running.' : error.message, true);
+  } finally {
+    if (mine === request) {
+      analyse.textContent = 'Make my plan';
+      updateButtons();
+    }
+  }
+}
+
+function showPlan(plan) {
+  runId = plan.run_id;
+  $('#empty').hidden = true;
+  $('#messages').replaceChildren(...plan.messages.map((message) => element('p', message, 'banner')));
+  pictures = { image: plan.image, mask_image: plan.mask_image, photo_image: plan.photo_image };
+  const available = Object.keys(pictures).filter((name) => pictures[name]);
+  if (available.length) {
+    for (const button of document.querySelectorAll('[data-view]')) button.hidden = !pictures[button.dataset.view];
+    $('#views').hidden = false;
+    $('#plan').hidden = false;
+    showPicture(available[0]);
+  }
+  if (!plan.image) return;
+  const { red, yellow, green } = plan.counts;
+  $('#summary').textContent = `${red} to cut · ${yellow} to check · ${green} to keep`;
+  $('#branches').replaceChildren(...plan.branches.map(branchCard));
+  $('#dead-wood').textContent = plan.dead_wood_tip;
+  $('#always').hidden = false;
+  setStep('step-review');
+}
+
+function showPicture(name) {
+  $('#plan-image').src = pictures[name];
+  $('#plan-link').href = pictures[name];
+  $('#view-note').hidden = name !== 'mask_image';
+  for (const button of document.querySelectorAll('[data-view]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === name));
+  }
+}
+
+function line(label, text) {
+  const paragraph = element('p');
+  paragraph.append(element('strong', `${label} `), text);
+  return paragraph;
+}
+
+function branchCard(branch) {
+  const item = element('li');
+  const card = element('details', '', branch.colour);
+  card.append(element('summary', `Branch ${branch.number}: ${branch.label}`));
+  card.append(element('p', branch.why));
+  if (branch.check) {
+    card.append(line('Check at the tree:', branch.check), line('Yes:', branch.if_yes), line('No:', branch.if_no));
+  }
+  if (branch.how) card.append(line('How to cut:', branch.how));
+  card.append(element('p', `${branch.rule}. Source: ${branch.sources.join('; ')}`, 'sources'));
+  card.append(askForm(branch.number));
+  item.append(card);
+  return item;
+}
+
+function askForm(number) {
+  const wrapper = element('div');
+  const form = element('form', '', 'ask');
+  const input = element('input');
+  input.type = 'text';
+  input.maxLength = 300;
+  input.required = true;
+  input.placeholder = 'Ask about this branch';
+  input.setAttribute('aria-label', `Ask about branch ${number}`);
+  const button = element('button', 'Ask', 'button button-secondary');
+  button.type = 'submit';
+  const answer = element('div', '', 'answer');
+  answer.setAttribute('role', 'status');
+  form.append(input, button);
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    button.disabled = true;
+    answer.replaceChildren(element('p', 'Looking in the guides…'));
+    try {
+      const reply = await post('/api/ask', {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ run_id: runId, branch: number, question: input.value }),
+      });
+      showAnswer(answer, reply);
+    } catch (error) {
+      answer.replaceChildren(element('p', error.message));
+    } finally {
+      button.disabled = false;
+    }
+  });
+  wrapper.append(form, answer);
+  return wrapper;
+}
+
+function showAnswer(target, reply) {
+  const passages = element('details');
+  passages.append(element('summary', 'Guide passages used'));
+  passages.append(...reply.passages.map((p) => element('p', `${p.text} (${p.source})`, 'sources')));
+  target.replaceChildren(
+    element('p', `${reply.decision} · ${reply.rule}`, 'sources'),
+    element('p', reply.text),
+    element('p', reply.label, 'sources'),
+    passages,
+  );
+}
+
+fetch('/api/info')
+  .then((response) => response.json())
+  .then((info) => $('#tips').replaceChildren(...info.photo_tips.map((tip) => element('li', tip))))
+  .catch(() => say('The app is not running. Start it with: python server.py', true));
+
+for (const button of document.querySelectorAll('[data-view]')) {
+  button.addEventListener('click', () => showPicture(button.dataset.view));
+}
 choose.addEventListener('click', () => photo.click());
 photo.addEventListener('change', () => {
   showPhoto(photo.files[0]);
   photo.value = '';
 });
-
-remove.addEventListener('click', () => {
-  selection += 1;
-  URL.revokeObjectURL(previewUrl);
-  previewUrl = undefined;
-  previewImage.removeAttribute('src');
-  previewLines.width = 0;
-  setLinesVisible(false);
-  toggleLines.disabled = true;
-  filename.textContent = '';
-  delete status.dataset.error;
-  status.textContent = 'Photo removed.';
-  preview.hidden = true;
-  prompt.hidden = false;
-  remove.hidden = true;
-  choose.textContent = 'Choose photo';
-  choose.focus();
+tree.addEventListener('change', () => {
+  clearPlan();
+  updateButtons();
 });
+analyse.addEventListener('click', makePlan);
+remove.addEventListener('click', removePhoto);
 
 dropZone.addEventListener('dragover', (event) => {
   if (!event.dataTransfer.types.includes('Files')) return;

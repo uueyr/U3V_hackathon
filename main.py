@@ -41,6 +41,7 @@ class PlanResult:
     status: str = "plan"             # plan · no_tree · too_leafy · too_cluttered · retake
     messages: list[str] = field(default_factory=list)
     season: Any = None
+    photo: Any = None                # the prepared photo
     spot: Any = None
     mask: Any = None
     tree_parts: Any = None
@@ -81,6 +82,7 @@ def analyse_photo(photo: Path | bytes, tree_type: str, today: date | None = None
 
     t = time.perf_counter()
     image, photo_info = photo_prep.prepare(photo)
+    r.photo = image
     log(2, "Prepare photo", "photo_prep.py", t, photo_info)
 
     t = time.perf_counter()

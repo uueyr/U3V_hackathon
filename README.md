@@ -29,7 +29,7 @@ The tool also warns when it is the wrong season to cut, and asks for a better ph
 | Season check, tree detection (SegFormer + Qwen2.5-VL + SAM 2), leaf check, branch measuring, photo quality check | ✅ |
 | Rules, explanations (fixed texts), plan picture | ✅ not yet checked by a gardener |
 | PDF, result check | 🔧 planned |
-| Web app (the `frontend/` page only previews a photo) | 🔧 planned |
+| Web app: upload a photo, see the plan, ask about a branch (`server.py`) | ✅ |
 
 ## Quick start
 
@@ -39,6 +39,11 @@ source .venv/bin/activate
 pip install -r requirements.txt
 brew install ollama && ollama serve &   # local AI server
 ollama pull qwen2.5vl:3b                 # photo verdict model (~3.2 GB)
+ollama pull qwen2.5:3b                   # answers questions about a branch (~1.9 GB)
+ollama pull nomic-embed-text             # searches the guides (~0.3 GB)
+
+# the web app: then open http://localhost:8000
+python server.py
 
 # run the pipeline on one photo, step by step
 python main.py path/to/tree.jpg --tree apple
