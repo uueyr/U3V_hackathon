@@ -57,7 +57,7 @@ YELLOW = {
     "big_cut": {
         "icon": "⚠",
         "label": "Big cut",
-        "why": "This is a main limb; removing it changes the whole tree.",
+        "why": "This is a large branch; removing it changes the whole tree.",
         "check": "Cut it only if one of these is true: it rubs another main limb · it has dark, sunken or gummy dead patches · the tree has more than four or five main limbs and this one crowds the others · it grows into the centre.",
         "if_yes": "Cut it with the big-branch method below.",
         "if_no": "Keep it this year.",
@@ -91,6 +91,54 @@ DEPTH_CHECKS = {
         "if_no": "Keep it: it has room and light, and carries fruit buds.",
     },
 }
+
+HOW_TO_CUT = ("Cut it just outside the raised ring where it starts (at the mark). Leave no stub, "
+              "don't cut flush and use no wound paint.")
+
+# "Not sure from the photo": the question depends on what the branch seemed to do
+UNCLEAR_CHECKS = {
+    "R1_water_sprout": {"check": "Find this branch on the tree. Does it grow straight up from a limb?",
+                        "if_yes": "Cut it off where it starts.", "if_no": "Keep it."},
+    "R2_hanging": {"check": "Find this branch on the tree. Does it point down and shade or touch the branches below it?",
+                   "if_yes": "Cut it back to a side branch that grows upward, or off where it starts.",
+                   "if_no": "Keep it."},
+    "group_up": {"check": "Find these shoots on the tree. Do they grow straight up from a limb?",
+                 "if_yes": "Cut the whole group off where it grows from the branch (at the mark).",
+                 "if_no": "Keep them: they carry fruit buds."},
+    "group_down": {"check": "Find these shoots on the tree. Do they hang down and shade the branches below?",
+                   "if_yes": "Cut the whole group off where it grows from the branch (at the mark).",
+                   "if_no": "Keep them: they carry fruit buds."},
+}
+
+# "Borderline": the same test the proposed action is based on (room around the branch)
+BORDERLINE_CHECKS = {
+    "R1_water_sprout": {"check": "Look at the room around it. Is it touching or crowding other branches?",
+                        "if_yes": "Cut it off where it starts.",
+                        "if_no": "Keep it: it can fill the gap as new fruiting wood."},
+    "R2_hanging": {"check": "Does it droop onto or shade the branches below it?",
+                   "if_yes": "Cut it back to a side branch that grows upward, or off where it starts.",
+                   "if_no": "Keep it."},
+}
+
+# "Cut next year": nothing to do now, one check next season
+NEXT_YEAR_CHECK = {"check": "Next pruning season: is it still there and growing the same way?",
+                   "if_yes": "Cut it then, where it starts.", "if_no": "Keep it."}
+
+# Guide passages (ids in data/knowledge.csv) that support each rule or chunk check: chosen by hand,
+# because "any passage with the same topic" also finds headings like "See page 2."
+RULE_SOURCES = {
+    "R1_water_sprout": ["nebraska_p8_water_sprouts", "utah_p6_water_sprouts"],
+    "R2_hanging": ["ohio_p20_downward_branches", "utah_p6_downward_branches"],
+    "R3_crossing": ["nebraska_p7_crossing_branches", "utah_p6_crossing_branches"],
+    "R4_inward": ["nebraska_p8_inward_growth", "pnw_p17_inward_growth"],
+    "R5_narrow_fork": ["ohio_p9_narrow_crotch", "utah_p18_narrow_crotch"],
+    "group_up": ["nebraska_p8_water_sprouts", "pnw_p17_water_sprouts"],
+    "group_down": ["ohio_p20_downward_branches", "utah_p13_water_sprouts"],
+    "inward_group": ["utah_p6_inward_growth", "pnw_p10_general_principles"],
+    "crowded_group": ["pnw_p10_general_principles", "utah_p14_general_principles"],
+}
+CUT_SOURCES = ["pnw_p4_cut_technique"]
+NEXT_YEAR_SOURCES = ["nebraska_p8_removal_limit_2", "nebraska_p8_narrow_crotch"]
 
 BIG_BRANCH_METHOD = [
     "First cut partway through from underneath, a little away from the trunk, so the bark doesn't tear.",

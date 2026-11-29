@@ -19,13 +19,13 @@ def photo(tmp_path, monkeypatch):
 
 
 def test_runs_until_the_first_step_that_is_not_built(photo):
-    """Steps 1–7 work today; the run must stop at step 8 (rules.py) with NotImplementedError."""
+    """Steps 1–8 work today; the run must stop at step 9 (explain.py) with NotImplementedError."""
     try:
         main.analyse_photo(photo, "apple", today=date(2026, 2, 15))
     except NotImplementedError as e:
-        assert "rules" in str(e)
+        assert "explain" in str(e)
     else:
-        pytest.skip("rules.py is built now: the full-run test below covers the pipeline")
+        pytest.skip("explain.py is built now: the full-run test below covers the pipeline")
 
 
 def test_leafy_photo_stops_before_the_outline(photo, monkeypatch):

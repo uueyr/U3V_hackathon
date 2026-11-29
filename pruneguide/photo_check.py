@@ -21,7 +21,9 @@ def check(parts: TreeParts) -> PhotoVerdict:
         return PhotoVerdict(label="too_cluttered", stop=True, status="too_cluttered",
                             message=texts.TOO_CLUTTERED)
     issues = [i for i in parts.quality_issues if i not in texts.WARNING_ISSUES]
-    if sum(b.role not in ("twig", "shoot_group") for b in parts.branches) < P.MIN_BRANCHES:
+    # not for a dense crown: there we filtered the branches out ourselves (limbs only)
+    if "dense_crown" not in parts.quality_issues \
+            and sum(b.role not in ("twig", "shoot_group") for b in parts.branches) < P.MIN_BRANCHES:
         issues.append("too_few_branches")
     if issues:
         readable = "; ".join(texts.QUALITY_ISSUES.get(i, i) for i in dict.fromkeys(issues))

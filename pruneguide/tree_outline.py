@@ -102,7 +102,7 @@ def outline(image: Image.Image, spot: TreeSpot) -> TreeMask:
              structure, shoot_groups: thick parts / chunks of thin growth (see above)
              issues:   photo problems for photo_check.py (via measure.py)
     """
-    area = _sam_area(image, spot.trunk_points, spot.shape)                       # 1
+    area = _sam_area(image, spot.trunk_points, spot.shape if P.USE_SAM_CHECK else None)   # 1
     lab = cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2LAB).astype(np.float32)
     tree = _trunk_colours(lab, area, spot.trunk_points)                         # 2
     gap = _gap_colours(lab, area)

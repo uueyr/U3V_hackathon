@@ -90,6 +90,8 @@ MAX_ASSESSED_BRANCHES = 60      # tuned · more branches than this (twigs not co
 # ── Not too much in one year ──────────────────────────────────────────────────
 MAX_REMOVAL_SHARE = 1 / 3       # nebraska_p8_removal_limit_2
 MAX_LARGE_CUTS = 3              # nebraska_p8_narrow_crotch
+MAX_RED_PER_TREE = 5            # agreed safeguard · at most this many 🔴 at once, the most certain; rest next year
+SPROUT_NOT_AT_END_SHARE = 0.15  # agreed safeguard · starting in the last 15 % of its limb = the limb's tip, not a sprout
 
 # ── Cut certainty ─────────────────────────────────────────────────────────────
 CERTAINTY_COMBINE = "lowest"    # "lowest" of the three factors, or "multiply"
@@ -163,6 +165,8 @@ CONTRAST_BARK_MARGIN = 12       # tuned · or this close to the bark's brightnes
 CONTRAST_MIN_GAP = 40           # tuned · applied only where the surroundings are this much brighter than bark
 
 # SAM check: an outline that reaches much less high or wide than SegFormer's rough shape is asked again
+USE_SAM_CHECK = False           # off: SegFormer's shape sometimes includes a road or the trees behind, and the
+#                                 check then replaced SAM's correct outline with that wrong shape
 SAM_MIN_REACH = 0.7             # tuned · must reach 70 % of the rough shape's height and width
 SAM_MIN_INSIDE = 0.8            # tuned · a second outline must lie ≥ 80 % in or near the rough shape (no leaks)
 SAM_SHAPE_MARGIN = 0.03         # tuned · "near the shape" = within 3 % of the photo's longer side

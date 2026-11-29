@@ -1,6 +1,6 @@
 # PruneGuide — High-Level Architecture
 
-**AI sees the tree, rules from university guides decide what to cut, and AI explains every decision with a source.**
+**AI sees the tree, rules from university guides decide what to cut, and every decision comes with an explanation and a source.**
 Fully automatic: the user only picks the tree type and uploads a photo. The season comes from today's date. No drawing, no fixing.
 
 > **Important change, attention Vlad!!**
@@ -10,6 +10,16 @@ Fully automatic: the user only picks the tree type and uploads a photo. The seas
 > - **More information:** detection also measures branch thickness, which hand-drawn lines can't, so the rules can tell thin shoots from main limbs.
 >
 > What did **not** change: the rules still decide the colours, the AI still only explains them, and `knowledge.csv` / `fruit_trees_types.csv` are used as before. If detection fails, the app asks for a better photo instead of asking the user to draw.
+
+## What is built today
+
+Parts of this document describe the plan. This table says what the code does now.
+
+| Built and running (`main.py`, one photo) | Not built yet |
+|---|---|
+| Season check, photo preparation, tree detection, leaf check, branch measuring, photo check, rules, explanations (fixed texts + guide sources), plan picture | Web app and server (the frontend only previews a photo), interactive plan, walk-through, PDF, after-photo check, LLM-written explanations, accuracy evaluation |
+
+No gardener has checked the rule decisions, and there is no measured accuracy.
 
 ## Contents
 
@@ -52,8 +62,8 @@ flowchart LR
     subgraph DECIDE ["Rules decide"]
         D["Checks every branch<br/>against the pruning rules"]
     end
-    subgraph EXPLAIN ["AI explains"]
-        E["Writes why to cut<br/>and where it says so"]
+    subgraph EXPLAIN ["Guides explain"]
+        E["Says why<br/>and where it says so"]
     end
     G[(University<br/>pruning guides)] -.-> D
     G -.-> E
@@ -70,13 +80,13 @@ flowchart LR
 | 2 | **AI finds the tree** in the photo and separates it from the sky, the ground and the background. | Works on ordinary phone photos taken in a garden. |
 | 3 | **Plain geometry code measures every branch** from the tree's outline: how long, how thick, at what angle it grows, all relative to the tree's size. | Exact, checkable numbers, the same for every photo size and distance. |
 | 4 | **Rules taken from university pruning guides** decide for every branch: cut, be careful, or keep. | The decisions are predictable and traceable, not guessed by an AI. |
-| 5 | Every decision gets a **plain-language explanation with its source** (guide and page). The texts were written beforehand by a local AI from the guide passages and checked by the team. | The user understands why and can trust the plan; nothing is made up at runtime. |
+| 5 | Every decision gets a **plain-language explanation with its source** (guide and page). The texts are fixed and written by the team; nothing is generated at runtime. (LLM-written texts are a possible later step.) | The user understands why and can trust the plan; nothing is made up at runtime. |
 | 6 | The user sees the plan on their own photo. Every 🟡 comes with one simple check at the tree and what to do after it. | Even unclear cases end in a clear action. |
-| 7 | After pruning, an **after photo is compared with the plan**. | The user knows whether the job was done right. |
+| 7 | *Planned:* after pruning, an **after photo is compared with the plan**. | The user knows whether the job was done right. |
 
 Built-in safety: a warning appears when it's the wrong season to cut; never more than a third of the tree is removed in one year; and if the photo is too leafy or the background is too busy, the app asks for a better photo instead of guessing.
 
-The dotted arrows are prepared once, before the app is used: the rules and explanation texts are written from the guides and reviewed by the team.
+The dotted arrows are prepared once, before the app is used: the rules and explanation texts are written from the guides.
 
 ## Diagram
 
@@ -101,7 +111,7 @@ flowchart LR
     S8 --> S9["9 · Web App<br/>verdict"]
 ```
 
-Solid arrows run for every photo. Dotted arrows are **prepared once, before the app runs**: the rules are written from the guides, and the LLM writes the explanation texts from the guide passages, which we review and save. If a photo fails the quality check, the app asks for a better photo instead of continuing.
+This diagram shows the full plan, including parts not built yet (web app, local LLM, result checker). Solid arrows run for every photo. Dotted arrows are **prepared once, before the app runs**: the rules are written from the guides, and the LLM writes the explanation texts from the guide passages, which we review and save. If a photo fails the quality check, the app asks for a better photo instead of continuing.
 
 ## Backend flow
 
@@ -138,11 +148,11 @@ If no tree is found, the tree is leafy or in bloom, or the quality check fails, 
 | Tree Detection | Finds **our** tree (SegFormer shapes, Qwen2.5-VL picks the one in front and says bare / leafy / in bloom), outlines it (SAM 2) and removes the sky between the branches (colour clean-up), without any user input | ✅ segmentation + vision-language model | The user only uploads a photo | `photo_prep.py`, `tree_locator.py`, `tree_outline.py` |
 | Branch Measuring | Mask → skeleton → branches with length, thickness, angles, parent, role (trunk, leader, scaffold…) as ratios. Includes the **quality check** | — | Exact, testable numbers for the rules | `measure.py` |
 | Branch Colouring | Applies the rules and computes a **cut certainty** (0–100%) per branch: 🟢 keep · 🟡 be careful · 🔴 cut + cut mark | — | Same input → same colours; every colour has a rule, a source and a certainty | `rules.py` |
-| Pruning Guides Library | 80 passages from 5 university guides, with page numbers | search | Evidence and citations from real guides | `data/knowledge.csv` |
-| Reason Writer | Picks the reviewed explanation for each decision, adds branch details and the guide source | — | Every text the user sees was checked by us; citations come from data | `explain.py` |
-| Sentence Generator | Writes the ~20 explanation texts (rule × reason) from the guide passages, once; we review and save them. Available live for anything new | ✅ LLM | Plain language for a non-expert | Ollama, `scripts/build_explanations.py` |
-| Reviewed Explanations | The ~20 checked explanation texts | — | Instant, consistent, works even if Ollama is off | `data/explanations.json` |
-| Result Checker | "After" photo through detection + measuring, compared with the plan → checklist | — | Verifiable outcome | `verify.py` |
+| Pruning Guides Library | 81 passages from 5 university guides, with page numbers | search | Evidence and citations from real guides | `data/knowledge.csv` |
+| Reason Writer | Picks the fixed text (`texts.py`) for each decision, adds branch details and the guide passages chosen for that rule | — | No generated text; citations come from data | `explain.py` |
+| Sentence Generator *(planned)* | Writes the ~20 explanation texts (rule × reason) from the guide passages, once; we review and save them. Available live for anything new | ✅ LLM | Plain language for a non-expert | Ollama, `scripts/build_explanations.py` |
+| Reviewed Explanations *(planned)* | The ~20 checked explanation texts | — | Instant, consistent, works even if Ollama is off | `data/explanations.json` |
+| Result Checker *(planned)* | "After" photo through detection + measuring, compared with the plan → checklist | — | Verifiable outcome | `verify.py` |
 
 ## How it works, step by step
 
@@ -152,7 +162,7 @@ If no tree is found, the tree is leafy or in bloom, or the quality check fails, 
 | 2 | Tree Detection | AI finds our tree (not the ones behind it), checks for leaves and blossom, outlines it and keeps only the trunk and branches, automatically |
 | 3 | Branch Measuring | Code turns the tree outline into branches with length, thickness, angles and roles, all relative to tree size. **Tilt:** "up" is the photo's vertical edge; if the lower trunk leans at most `MAX_TILT_CORRECTION_DEG` (5°), that is treated as phone tilt and subtracted from every angle; if it leans more, the tree itself leans, nothing is corrected and angle results get lower certainty. The photo is never rotated. **Quality check:** if the result doesn't look like a tree (no clear trunk, too few branches, no trunk base), the app asks for a better photo with specific tips instead of showing a plan. A tree touching the edge of the photo still gets a plan, with a warning suggesting a retake |
 | 4 | Branch Colouring | Rules check every branch and compute its **cut certainty** = the lowest of detection confidence, rule margin and view reliability. ≥ 75% → 🔴, 40–75% → 🟡, otherwise 🟢. Never auto-🔴 on trunk, leader or main limbs |
-| 5 | Reason Writer | For each decision: the reviewed explanation (written by the LLM from the guide passages, checked by us) + branch details + guide name and page |
+| 5 | Reason Writer | For each 🔴 / 🟡: the fixed text for that rule and reason + branch details + guide name and page |
 | 6 | Web App | Interactive coloured photo: **pointing at any branch shows its colour, rule and cut certainty** (e.g. "🔴 Cut · 95%", "🟢 Keep · 8%"). **Original / Plan button** switches between the plain photo and the coloured branches. Plus the branch list, the guided walk-through (all 🔴, then all 🟡 with Cut / Keep) and a fixed **dead-wood tip** with signs to look for |
 | 7 | User | Prunes the whole tree in one go, then clicks "I'm done" |
 | 8 | Result Checker | User uploads one "after" photo; it is detected and measured like steps 2–3 and compared with the plan |
@@ -189,7 +199,7 @@ flowchart TD
 | **Partly leafy**, or **not checked** (Ollama not running) | We still try. Detection confidence is lowered (`PARTLY_LEAFY_CONFIDENCE`), so unclear branches become 🟡 with a check-and-act instruction. Banner: *"Some leaves hide branches; results are less certain."* |
 | **Bare tree** | Normal plan |
 | **Busy background** (clutter score above `CLUTTER_MAX`) | No plan. *"Another tree or a busy background is behind this tree. Step to the side so the crown is against the sky, and take the photo again."* |
-| **Some clutter** (between `CLUTTER_CLEAN` and `CLUTTER_MAX`) | We still try. Branches near the busy area get lower confidence → 🟡 with check-and-act; branches clearly against the sky keep their colour. Banner: *"Busy background; some results are less certain."* |
+| **Some clutter** (between `CLUTTER_CLEAN` and `CLUTTER_MAX`) | We still try. Confidence is lowered for the whole photo, so more branches become 🟡 with check-and-act. Banner: *"Busy background; some results are less certain."* |
 | **Quality check fails** | *"Please retake the photo"* with the specific problem and the photo tips |
 | **Tree touches the edge** | **Plan as normal**, the tree is treated as ending at the edge, plus a warning: *"⚠️ The tree touches the edge of the photo… Consider retaking the photo with the whole tree in it."* |
 | **Right season** | Normal plan: 🟢 🟡 🔴, cut now |
@@ -253,19 +263,13 @@ class TreeParts(BaseModel):
 
 ## Cut certainty
 
-Shown when the user points at a branch. The rules give yes/no; the certainty says how solid that yes is.
+Saved for every branch. It is a rough score set by the code, **not a measured probability**, and it has not been checked against reference photos.
 
-| Factor | Meaning | Example |
-|---|---|---|
-| Detection confidence | How sure the AI is that this is one real branch | clear against sky 0.95 · blurry or overlapping 0.6 |
-| Rule margin | How clearly the measurement passes the threshold | water sprout at 4° (limit 20°) 1.0 · at 18° 0.55 |
-| View reliability | How much the rule depends on depth a photo can't show | upright / hanging 1.0 · crossing / inward 0.7 |
-
-`cut certainty = lowest of (detection confidence, rule margin, view reliability)` → ≥ 75% 🔴 · 40–75% 🟡 · < 40% 🟢.
-Taking the lowest (instead of multiplying) means a branch only becomes 🟡 when one thing is really doubtful. Shown on **every** branch, always as "how sure we are it should be cut".
-Exceptions: narrow-angle forks and the "too much in one year" downgrade are always 🟡.
-
-At first it is a confidence score, not a measured probability. It is checked against hand-coloured reference photos (do "90% sure" branches match the reference ~90% of the time?) and the factors are adjusted if not.
+| Colour | Certainty in `rules.py` |
+|---|---|
+| 🔴 | lowest of detection confidence (× photo confidence) and 90 %; at least `RED_FROM` (75 %), otherwise the branch becomes 🟡 |
+| 🟡 | detection confidence kept between 40 % and 74 % |
+| 🟢 | fixed 5 % |
 
 ## Why a branch is yellow
 
@@ -275,12 +279,12 @@ Every 🟡 branch shows its reason(s) on hover, with what to do. The texts are f
 
 | Reason | When | Check at the tree → action | Guides |
 |---|---|---|---|
-| Not sure from the photo | Detection unsure it is one branch, or it looks foreshortened (pointing at the camera) | Find the branch from the photo's angle. **Does it grow straight up from a limb?** → cut it where it starts. **Grows sideways or outward?** → keep it | nebraska_p8_water_sprouts |
+| Not sure from the photo | The branch was traced with doubt (loop or crossing), or a cluster of shoots points straight up or down | Find the branch from the photo's angle. Water sprout: **does it grow straight up from a limb?** Hanging branch: **does it shade or touch the branches below?** → yes: cut · no: keep | nebraska_p8_water_sprouts |
 | Borderline | Measurement inside the rule's borderline band (a parameter per rule, e.g. ±3° around 20°) | A **proposed action** chosen from the branch's surroundings (see *Borderline cases*) | per rule |
 | Photo can't show depth | Crossing or inward-growth rules | **Crossing:** do the two branches touch or rub (worn bark)? → yes: cut the thinner one at its base · no: keep both. **Inward:** standing under the tree, does it grow toward the middle? → yes: cut it · no: keep it | nebraska_p7_crossing_branches, nebraska_p8_inward_growth |
 | Narrow fork | Fork angle below the limit | Look into the fork. **Bark wedged in the fork, or a crack?** → cut the thinner of the two limbs (see *how to cut a big branch* below) · **solid, wood grown together?** → keep it | utah_p18_narrow_crotch, ohio_p9_narrow_crotch, nebraska_p8_narrow_crotch |
 | Too much in one year | Cutting every red would remove more than one-third of the tree (or more than 3 large branches) | Leave it; cut next year (see *Not too much in one year*) | nebraska_p8_removal_limit_2 |
-| Big cut | A main limb matches a rule | See *Big cuts on main limbs* below | — |
+| Big cut | A main limb, or any long or thick branch, matches the water-sprout or hanging rule | See *Big cuts on main limbs* below | — |
 
 ### Big cuts on main limbs
 
@@ -319,55 +323,26 @@ Example: six red branches with certainties 95 %, 92 %, 88 %, 80 %, 78 %, 76 %. T
 
 ## Borderline cases
 
-Inside a rule's borderline band the branch is 🟡 **Be careful**, and secondary checks on its surroundings choose a **proposed action**, each backed by a guide.
+A branch just short of or just past a limit is 🟡 **Be careful** with a suggested action and a check at the tree. Only two rules have a band:
 
-**Secondary checks** (measured from the `TreeParts`, distances as a share of tree height):
-
-| Check | Measured as | Parameter (start) |
+| Rule | Band | Suggested action |
 |---|---|---|
-| Crowded | another branch within a short distance | `CROWDED_DISTANCE` (0.05) |
-| Free space around | no branch within a larger distance | `FREE_SPACE_DISTANCE` (0.12) |
-| Touching | smallest gap between two branches | `TOUCH_DISTANCE` (0.01) |
-| Shades branches below | another branch directly underneath | `SHADE_DISTANCE` (0.08) |
-| Thin | thickness compared with its parent | `THIN_RATIO` (0.3) |
-| Centre crowded | branches in the middle of the crown | `CENTRE_CROWDED_COUNT` (4) |
+| Water sprout | `WATER_SPROUT_MAX_DEG` ± 3° | another side branch starts close by → cut · otherwise keep, it can fill the gap |
+| Hanging | `HANGING_MIN_DEG` ± 10° | the same |
 
-**Proposed actions:**
-
-| Rule (band parameter) | Situation | Proposed action | Guide |
-|---|---|---|---|
-| R02 water sprout (`WATER_SPROUT_BAND_DEG` = 3) | crowded or thin | Cut it | pnw_p17_water_sprouts |
-| | free space around | Keep it: it can fill the gap as a new fruiting branch | utah_p6_water_sprouts |
-| | neither | Check at the tree: if it grows straight up, cut it | nebraska_p8_water_sprouts |
-| R03 into the centre (`INWARD_BAND` = 0.05) | centre crowded | Cut it: the centre needs light | pnw_p17_inward_growth |
-| | centre open | Keep it for now | utah_p6_inward_growth |
-| R04 crossing, near miss (`TOUCH_DISTANCE`) | gap below the limit | Cut the weaker one: they will rub | nebraska_p7_crossing_branches |
-| | clear gap | Keep both: they don't touch | ohio_p13_crossing_branches |
-| R05 narrow fork (`NARROW_FORK_BAND_DEG` = 5) | thin branch | Keep it | ohio_p9_narrow_crotch |
-| | thick branch | Look into the fork: bark wedged in or a crack → cut the thinner limb (big-branch method) · solid → keep it | utah_p18_narrow_crotch |
-| R07 hanging (`HANGING_BAND_DEG` = 10) | shades branches below | Cut back to an upward-growing side branch | ohio_p20_downward_branches |
-| | nothing below | Keep it | ohio_p20_downward_branches |
-
-Example hover: `Branch ⑪ · 🟡 Be careful · 60% — Why: almost a water sprout (19°, limit 20°) — Proposed action: keep it, there is free space around it, so it can become a new fruiting branch — Source: Utah State HG 363, p.6`
+The other surroundings checks (free space, touching, shading, thin, crowded centre) and bands for inward growth and narrow forks are not built.
 
 ## Thin shoot groups
 
-In many photos the twigs are too thin and dense to tell apart, and the outline becomes a mesh. The guides never cut twigs one by one: spurs carry the fruit (PNW p.10), and a crowded part is opened up with **thinning cuts** that remove a whole group back to the branch it grows from (Nebraska p.5). So the outline is split by thickness, and each chunk of thin growth is kept or cut **as a whole at its base**.
+Twigs are never cut one by one. A **chunk** is a spot where at least `CHUNK_MIN_SHOOTS` short shoots sprout close together (`measure.py`); in a very dense crown, everything beyond the main limbs also becomes chunks. A chunk is kept or checked as a whole at its base and is **never 🔴**.
 
-| Part | What it is | What happens to it |
+| Chunk | Colour | Check at the tree |
 |---|---|---|
-| **Structure** | Everything at least `MIN_BRANCH_THICKNESS` (18 %, never below `MIN_BRANCH_RADIUS_PX`) as thick as the trunk: trunk, limbs, side branches | `measure.py` turns it into branches; the branch rules apply |
-| **Shoot group** | A connected chunk of the thinner rest, with its **base** (where it touches the structure = the cut point), centre and size | `measure.py` adds it as a part with role `shoot_group`; one part per touching patch |
-
-| Rule | When | Colour | Source |
-|---|---|---|---|
-| SG1 · upright thicket | Direction base → centre within `SHOOT_GROUP_UP_DEG` (25°) of straight up | 🔴 cut at the base | water sprouts (Nebraska p.8) |
-| SG2 · hanging | Direction more than `SHOOT_GROUP_DOWN_DEG` (110°) from up | 🔴 cut at the base | downward branches (Ohio p.13, PNW p.17) |
-| SG3 · inward | The group points toward the trunk axis | 🟡 ? *"Do these shoots point toward the middle? → cut the whole group at ✂ · No → keep, it carries fruit buds"* | inward growth (Utah p.6) |
-| SG4 · crowded | Base in the crown centre (`CENTRE_ZONE_SHARE`), or another group right above / below (`SHADE_DISTANCE`) | 🟡 ? *"Is it inside the crown, touching other shoots or shaded? → cut the whole group at ✂ · No → keep"* | thinning for light (Utah p.14) |
-| — | Outward or sideways, outer crown, free space | 🟢 keep: fruiting wood | Nebraska p.1, PNW p.10 |
-
-Inward and crowded groups are 🟡 because a flat photo can't show depth. A group holding more than `MAX_CHUNK_SHARE` (10 %) of the tree is split where it joins the branches; if it can't be split, it is only ever 🟡. Groups count toward the one-third limit by their share of the crown.
+| Points straight up | 🟡 | do the shoots grow straight up from a limb? |
+| Hangs down | 🟡 | do they hang and shade the branches below? |
+| Grows into the centre | 🟡 | do they point toward the middle? |
+| Sits in the crown centre | 🟡 | is it crowded or shaded? |
+| Anything else | 🟢 | — |
 
 ## Dead-wood tip
 
@@ -436,9 +411,13 @@ Every threshold is a named setting in **`pruneguide/parameters.py`**, with its s
 | `MIN_BRANCH_THICKNESS` / `MIN_SHOOT_GROUP_SHARE` | 0.18 of the trunk / 0.0005 of the tree's area | agreed / tuned |
 | `SHOOT_GROUP_UP_DEG` / `SHOOT_GROUP_DOWN_DEG` / `CENTRE_ZONE_SHARE` | 25° / 110° / 0.25 of the crown width | tuned |
 
+Listed but **not read by any code yet**: `TOUCH_DISTANCE`, `FREE_SPACE_DISTANCE`, `SHADE_DISTANCE`, `THIN_RATIO`, `CENTRE_CROWDED_COUNT`, `NARROW_FORK_BAND_DEG`, `CROSSING_DEFAULT` (crossings are always 🟡), `PROTECT_MAIN_LIMBS` (always on), `CERTAINTY_COMBINE`, `MAX_YELLOWS_IN_WALKTHROUGH`, `USE_TODAY_FOR_SEASON`, `LLM_MODEL`, `LLM_TIMEOUT_S`.
+
 Rule: **no pixel values in decisions.** Lengths and distances are shares of tree height, thickness is a share of trunk thickness, areas are shares of the photo or crown, angles are degrees. The only pixel numbers are the processing size of the photo and the coordinates used for drawing.
 
 ## Plan screen
+
+*Planned, not built. Today the plan is a picture (`render.plan_image`) plus `explanations.json`.*
 
 How the user learns each branch's state and why, in three levels: **glance → point → click**.
 
@@ -514,6 +493,8 @@ The user's Cut / Keep answer is saved and updates the summary, the PDF and the R
 - **Every 🟡 ends in an action:** a check plus "yes → …, no → …", never just "be careful".
 
 ## Saved plan (PDF)
+
+*Planned, not built.*
 
 The user can download the plan as a PDF to use at the tree or later in the right season.
 
@@ -634,9 +615,9 @@ Every `.py` file in the project: what it does, how it is called, its inputs and 
 | 5 | `tree_outline.py` | ✅ | `tree_outline.outline(image, spot)` | image + `TreeSpot` → `TreeMask` | `test_tree_outline.py` |
 | 6 | `measure.py` | ✅ | `measure.build_tree_parts(mask, image)` | `TreeMask` → `TreeParts` | `test_measure.py` |
 | 7 | `photo_check.py` | ✅ | `photo_check.check(tree_parts)` | `TreeParts` → `PhotoVerdict` | `test_photo_check.py` |
-| 8 | `rules.py` | 🔧 | `rules.colour_branches(parts, confidence)` | `TreeParts` → `list[BranchDecision]` | `test_rules.py` |
-| 9 | `explain.py` | 🔧 | `explain.explain_all(decisions, parts)` | decisions → `list[Explanation]` | `test_explain.py` |
-| 10 | `render.py` | 🔧 | `render.plan_image(image, parts, decisions)` | → coloured image (+ Plotly figure for the app) | `test_render.py` |
+| 8 | `rules.py` | ✅ | `rules.colour_branches(parts, confidence)` | `TreeParts` → `list[BranchDecision]` | `test_rules.py` |
+| 9 | `explain.py` | ✅ | `explain.explain_all(decisions, parts)` | decisions → `list[Explanation]` | `test_explain.py` |
+| 10 | `render.py` | ✅ | `render.plan_image(image, parts, decisions)` | → coloured image (+ Plotly figure for the app) | `test_render.py` |
 | 11 | `report.py` | 🔧 | `report.build_pdf(image, result, folder)` | → PDF path | `test_report.py` |
 | after | `verify.py` | 🔧 | `verify.compare(before, decisions, after)` | → `VerificationReport` | `test_verify.py` |
 | shared | `models.py` · `parameters.py` · `texts.py` | ✅ | imported | data types · numbers · fixed texts | `test_parameters.py`, `test_texts.py` |
@@ -718,7 +699,7 @@ All pixel coordinates later in the pipeline refer to this prepared image.
 
 | # | Function | Input → output | What it does |
 |---|---|---|---|
-| 1 | `_sam_area()` | image + trunk points → area | SAM 2 with all trunk points; the largest of its 3 outlines containing the lowest point. **Check:** if it reaches less than `SAM_MIN_REACH` of the height or width of SegFormer's rough shape, ask again with hint points on the crown and "not this" points on the ground; if still short, use the rough shape. An outline larger than the shape is never shrunk |
+| 1 | `_sam_area()` | image + trunk points → area | SAM 2 with all trunk points; the largest of its 3 outlines containing the lowest point. **Check (switched off, `USE_SAM_CHECK`: it could replace a correct outline with SegFormer's wrong shape):** if it reaches less than `SAM_MIN_REACH` of the height or width of SegFormer's rough shape, ask again with hint points on the crown and "not this" points on the ground; if still short, use the rough shape. An outline larger than the shape is never shrunk |
 | 2 | `_trunk_colours()`, `_gap_colours()` | → colour groups | Bark colour from small discs on the trunk points (`TRUNK_SAMPLE_SHARE`); gap colour from a ring around the area above the lowest `GAP_SKIP_BOTTOM` (the sky around the crown) |
 | 3 | `_remove_gaps()` | area → area minus gaps | A pixel is gap if within `GAP_MAX_DISTANCE` of a gap colour and `COLOUR_MARGIN` closer to it than to the bark |
 | 3b | `_local_contrast()` | mask → mask | Removes the hazy gaps between twigs: a pixel stays only if clearly darker than the sky right next to it (skipped where the background is not brighter than the bark) |
@@ -738,15 +719,19 @@ All pixel coordinates later in the pipeline refer to this prepared image.
 | 6 | `_measure()` | Length (share of tree height), thickness (share of trunk, measured near the base), angle from vertical, fork angle, tilt correction, role (trunk, leader, scaffold = from trunk or leader and thick (`MAIN_LIMB_MIN_THICKNESS`) or long (`MAIN_LIMB_MIN_LENGTH`), side, twig) |
 | 7 | `_big_branches_only()` | **Extreme crown** (more than `MAX_ASSESSED_BRANCHES` = 60): only trunk, leader and main limbs are judged, everything else becomes chunks; warning "dense_crown", not a retake |
 | 8 | `_bushy_spots()`, `_per_branch()` | Spots with many short shoots → chunks; at most `MAX_CHUNKS_PER_BRANCH` (2) cut points per branch, each remembering all its patches |
-| 9 | `_crown()`, `_checks()` | Crown outline and width; clutter = structure not connected to the trunk; tree too small / too big |
+| 9 | `_crown()`, `_checks()` | Crown outline and width; clutter = share of the whole mask not connected to the trunk; tree too small / too big |
 
 ### Step 7 · `photo_check.py` ✅
 
 `check(tree_parts) → PhotoVerdict`: clutter above `CLUTTER_MAX` → **stop** (busy background) · quality issues or fewer than `MIN_BRANCHES` → **stop** (retake, problem named in plain words) · some clutter → **go**, confidence × `CLUTTERED_CONFIDENCE` · otherwise **go**. **Tree touches the edge** never stops: the tree is treated as ending at the edge and the plan comes with *"⚠️ The tree touches the edge of the photo, so we treat it as ending there. Consider retaking the photo with the whole tree in it."*
 
-### Step 8 · `rules.py` 🔧
+### Step 8 · `rules.py` ✅
 
-`colour_branches(parts, confidence_factor) → list[BranchDecision]`, one per branch. Exact spec: `docs/rules.md` (to write). Planned stages:
+`colour_branches(parts, confidence_factor) → list[BranchDecision]`, one per branch. Exact rules: the docstring of `rules.py`.
+
+**Safeguards** (the tracing from one photo is not perfect, so the advice is cautious): a long or thick branch is never 🔴 · a water sprout counts only on a main limb or leader and away from its end · a branch traced with doubt is never 🔴 · chunks are at most 🟡 · at most `MAX_RED_PER_TREE` (5) 🔴 at once, within the one-third limit.
+
+Stages:
 
 | Stage | What it does |
 |---|---|
@@ -760,14 +745,14 @@ All pixel coordinates later in the pipeline refer to this prepared image.
 | `_one_third_limit()` | Keeps the most certain 🔴 within `MAX_REMOVAL_SHARE` and `MAX_LARGE_CUTS`; the rest → 🟡 ⏳ "cut next year" |
 | `_cut_points()` | ✂ mark just outside the fork, `CUT_OFFSET_SHARE` along the branch; for shoot groups at their base |
 
-### Step 9 · `explain.py` 🔧
+### Step 9 · `explain.py` ✅
 
 | Function | Input → output | What it does |
 |---|---|---|
 | `explain.passages_for(topic, k=3)` | topic → up to 3 (`Source`, text) | Passages from `knowledge.csv` with that topic (also used by `verify.py`, never by `main.py`) |
-| `explain.explain_all(decisions, parts)` | → one `Explanation` per 🔴 / 🟡 | Reviewed text for (rule, reason) from `data/explanations.json` (or `texts.py` until it exists) · branch details from `TreeParts` ("4° from vertical, grows from ③") · check → if yes / if no from `texts.py` · sources from `passages_for()`. Green: fixed "Keep · no rule applies" |
+| `explain.explain_all(decisions, parts)` | → one `Explanation` per 🔴 / 🟡 | Fixed text for (rule, reason) from `texts.py` · branch details from `TreeParts` · check → if yes / if no · sources = the passages listed per rule in `texts.RULE_SOURCES`. Green branches get no explanation |
 
-### Step 10 · `render.py` 🔧
+### Step 10 · `render.py` ✅
 
 | Function | Output | Draws |
 |---|---|---|
@@ -806,7 +791,7 @@ Builds `data/knowledge.csv` from the guide PDFs (details: `docs/adding_sources.m
 
 ### `tests/` ✅
 
-`pytest` from the project folder. **46 passing tests** for the built parts and **36 spec tests** for the steps not built yet: those are marked as expected failures (`x`), describe what the step must do, and turn green by themselves once it is built.
+`pytest` from the project folder. Real tests for the built parts and spec tests for the steps not built yet (`report.py`, `verify.py`): those are marked as expected failures (`x`), describe what the step must do, and turn green by themselves once it is built.
 
 | File | Kind | Checks |
 |---|---|---|
@@ -819,11 +804,13 @@ Builds `data/knowledge.csv` from the guide PDFs (details: `docs/adding_sources.m
 | `test_tree_locator.py` | real | Trunk points on the trunk, lowest first; Qwen's point picks the nearest shape; without Qwen the lowest shape; Qwen's labels used; Ollama not running → no error |
 | `test_tree_outline.py` | real | Sky gaps removed and branches kept; specks dropped; photo issues; on a real photo the mask is inside SAM's area and contains the trunk |
 | `test_measure.py` | real | One trunk, relative values, angles from vertical, small tilt corrected, same ratios on a bigger photo |
-| `test_rules.py` | spec | Water sprout 🔴 with cut mark · hanging 🔴 · thinner crossing 🟡 ? · narrow fork 🟡 · 19° 🟡 borderline with action · plain 🟢 · trunk / leader / limbs never 🔴 · one-third limit · lower photo confidence → lower certainty |
-| `test_explain.py` | spec | Passages with source and page; 🔴 has how to cut, 🟡 has check + both actions, no "expert" |
-| `test_render.py`, `test_report.py`, `test_verify.py` | spec | Plan image size, valid PDF, DONE / PARTIAL / PROBLEMS |
+| `test_rules.py` | real | Water sprout 🔴 with cut mark · hanging 🔴 · thinner crossing 🟡 ? · narrow fork 🟡 · 19° 🟡 borderline with action · plain 🟢 · trunk / leader / limbs never 🔴 · one-third limit · lower photo confidence → lower certainty |
+| `test_explain.py` | real | Passages with source and page; 🔴 has how to cut, 🟡 has check + both actions, no "expert" |
+| `test_render.py` (real), `test_report.py`, `test_verify.py` (spec) | | Plan image size, valid PDF, DONE / PARTIAL / PROBLEMS |
 
 ## Frontend communication
+
+*Planned, not built. Streamlit or a small server for the HTML frontend is still to be decided.*
 
 ### The pieces
 
@@ -898,8 +885,9 @@ Hover and the Original/Plan button run **entirely in the browser**, so they are 
 
 - [ ] `tree_outline.py`: catch SAM 2 outlining snow or ground next to the trunk; drop ground glued to the trunk base
 - [x] `measure.py` (step 6): mask → skeleton → `TreeParts` with roles, ratios, tilt correction, crown, clutter
-- [ ] `docs/rules.md` (one card per rule) → `rules.py` (step 8)
-- [ ] `explain.py` (step 9); `scripts/build_explanations.py` → review → `data/explanations.json`
+- [x] `rules.py` (step 8)
+- [x] `explain.py` (step 9), fixed texts
+- [ ] later, optional: `scripts/build_explanations.py` → review → `data/explanations.json`
 - [ ] `render.py` (step 10): coloured image + Plotly overlay with hover, reason icons, Original / Plan button
 - [ ] `report.py` (step 11): the PDF
 - [ ] App (`app.py` or the HTML frontend, to be agreed with Denys): screens, walk-through, dead-wood tip

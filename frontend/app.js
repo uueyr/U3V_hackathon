@@ -52,7 +52,7 @@ function drawOutlines(image) {
 function setLinesVisible(visible) {
   previewImage.hidden = visible;
   previewLines.hidden = !visible;
-  toggleLines.textContent = visible ? 'Show original' : 'Show lines';
+  toggleLines.textContent = visible ? 'Show original' : 'Show edges (not AI)';
 }
 
 async function showPhoto(file) {

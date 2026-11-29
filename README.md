@@ -1,6 +1,6 @@
 # PruneGuide
 
-**A pruning assistant for fruit trees: take a photo, get a plan of which branches to cut and why, like a professional gardener would.**
+**A pruning assistant for fruit trees: take a photo, get a plan of which branches to cut, which to check and why.**
 
 Team U3V · Challenge 02 *"The $15-an-Hour Expert"* · Universität Klagenfurt Hackathon 2026
 
@@ -13,11 +13,11 @@ Team U3V · Challenge 02 *"The $15-an-Hour Expert"* · Universität Klagenfurt H
 3. **Rules from university pruning guides** colour each branch:
    🔴 **Cut** · 🟡 **Be careful** (with a check at the tree and what to do) · 🟢 **Keep**
 4. Every decision comes with a plain-language **explanation and its source** (guide name and page).
-5. The plan can be saved as a **PDF**; after pruning, an "after" photo is checked against the plan.
+5. *Planned:* save the plan as a **PDF**, and check an "after" photo against it.
 
 The tool also warns when it is the wrong season to cut, and asks for a better photo when the tree still has leaves or the background is too busy.
 
-> **AI sees the tree, rules from the guides decide, AI explains.**
+> **AI sees the tree, rules from the guides decide, every decision names its source.**
 
 ## Status
 
@@ -27,8 +27,9 @@ The tool also warns when it is the wrong season to cut, and asks for a better ph
 | Knowledge base: 81 guide passages, pruning seasons for 7 tree types | ✅ [`data/`](data/) |
 | Pipeline skeleton (`main.py`, one file per step) | ✅ |
 | Season check, tree detection (SegFormer + Qwen2.5-VL + SAM 2), leaf check, branch measuring, photo quality check | ✅ |
-| Rules, explanations, drawing, PDF, result check | 🔧 in progress |
-| Web app (Streamlit) | 🔧 planned |
+| Rules, explanations (fixed texts), plan picture | ✅ not yet checked by a gardener |
+| PDF, result check | 🔧 planned |
+| Web app (the `frontend/` page only previews a photo) | 🔧 planned |
 
 ## Quick start
 

@@ -745,16 +745,18 @@ def _crown(mask: TreeMask, branches: list[Branch], height_px: float, size: tuple
 def _checks(mask: TreeMask, crown: Crown, size: tuple[int, int]) -> tuple[float, list[str]]:
     """Clutter score (0–1) and photo issues.
 
-    Clutter: share of structure pixels NOT connected to our trunk (MAX_DETACHED_SHARE of them
-             = the score reaches CLUTTER_MAX); a very wide crown adds "some clutter".
+    Clutter: share of the WHOLE mask's pixels NOT connected to our trunk (MAX_DETACHED_SHARE of them
+             = the score reaches CLUTTER_MAX); a very wide crown adds "some clutter". (Not the thick
+             parts only: they break apart at thin spots, which rejected good photos.)
     Issues:  the tree is too small or too big in the photo (box around it).
     """
-    closed = cv2.morphologyEx(mask.structure.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8))
-    count, parts, stats, _ = cv2.connectedComponentsWithStats(closed, connectivity=8)
+    # pieces are joined exactly as the outline step does (1-pixel growth), then their own pixels counted
+    whole = mask.mask.astype(np.uint8)
+    count, pieces = cv2.connectedComponents(cv2.dilate(whole, np.ones((3, 3), np.uint8)), connectivity=8)
     clutter = 0.0
     if count > 1:
-        areas = stats[1:, cv2.CC_STAT_AREA]
-        detached = 1 - areas.max() / areas.sum()
+        areas = np.bincount(pieces[whole > 0], minlength=count)[1:]
+        detached = 1 - areas.max() / max(1, areas.sum())
         clutter = min(1.0, float(detached) / P.MAX_DETACHED_SHARE * P.CLUTTER_MAX)
     if crown.width > P.MAX_CROWN_WIDTH_RATIO:
         clutter = max(clutter, (P.CLUTTER_CLEAN + P.CLUTTER_MAX) / 2)

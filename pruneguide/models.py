@@ -149,6 +149,7 @@ class BranchDecision(BaseModel):
     reason_short: str                 # code-made one-liner, e.g. "Water sprout, 4° from vertical"
     yellow_reasons: list[YellowReason] = Field(default_factory=list)
     proposed_action: str | None = None   # borderline cases
+    check_key: str | None = None      # chunks only: which check in texts.py (they all share one rule_id)
     cut_point_px: tuple[int, int] | None = None   # where the ✂ mark is drawn (red / cut answers)
     cut_next_year: bool = False       # moved out by the one-third limit
     user_choice: Literal["cut", "keep"] | None = None   # answer to a 🟡 check

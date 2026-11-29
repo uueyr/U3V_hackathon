@@ -189,13 +189,22 @@ def check_photo(path: Path, today: date, out_dir: Path) -> dict:
 
     def s9():
         img = render.plan_image(ctx["image"], ctx["parts"], ctx["decisions"])
-        img.save(out_dir / f"{path.stem}_plan.png")
-        return img, f"{path.stem}_plan.png", False
+        (out_dir / "plan").mkdir(exist_ok=True)
+        record["plan"] = f"plan/{path.stem}_plan.jpg"
+        left = ctx["image"].copy()
+        right = img.copy()
+        for picture in (left, right):
+            picture.thumbnail((1100, 1100))
+        pair = Image.new("RGB", (left.width + right.width + 12, right.height), "white")
+        pair.paste(left, (0, 0))
+        pair.paste(right, (left.width + 12, 0))
+        pair.save(out_dir / record["plan"], quality=90)                      # photo | plan
+        return img, record["plan"], False
 
     for name, fn in [("1 Season", s1), ("2 Prepare photo", s2), ("3 Locate tree (AI)", s3),
                      ("4 Leaf check", s4), ("5 Outline tree (AI)", s4b), ("6 Detect branches", s5),
-                     ("7 Clutter + quality", s6), ("8 Colour branches", s7), ("9 Explanations", s8),
-                     ("10 Draw plan", s9)]:
+                     ("7 Clutter + quality", s6), ("8 Colour branches", s7), ("10 Draw plan", s9),
+                     ("9 Explanations", s8)]:
         run_step(record, name, fn)
 
     if record["image"] is not None:
@@ -221,6 +230,8 @@ def write_report(records: list[dict], today: date, out_dir: Path) -> Path:
         lines += [f"## {r['photo'].name} ({r['tree']})", ""]
         if r.get("overlay"):
             lines += [f"![{r['photo'].name}](<{r['overlay']}>)", "", "Left: photo · right: our tree after SAM 2 + colour clean-up: structure (branches) magenta, thin growth cyan, shoot-group cut points yellow.", ""]
+        if r.get("plan"):
+            lines += [f"![plan](<{r['plan']}>)", "", "Left: photo · right: the plan (red cut · yellow be careful · green keep).", ""]
         if r.get("branches"):
             lines += [f"![branches](<{r['branches']}>)", "", "Left: photo · right: mask (pale) with one line per branch: trunk brown · leader blue · main limbs orange · side green. Light blue = chunk of short shoots, yellow dot = where it would be cut. ? = less certain.", ""]
         lines += ["| Step | | Time | Result |", "|---|---|---|---|"]

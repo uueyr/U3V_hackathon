@@ -40,6 +40,11 @@ def test_edge_warning_is_kept_next_to_other_messages():
     assert verdict.label == "some_clutter" and "touches the edge" in verdict.message
 
 
+def test_a_dense_crown_is_not_refused_for_too_few_branches():
+    verdict = photo_check.check(make_tree_parts(branches=sample_branches()[:2], issues=["dense_crown"]))
+    assert not verdict.stop and "dense" in verdict.message
+
+
 def test_too_few_branches_ask_for_a_retake():
     verdict = photo_check.check(make_tree_parts(branches=sample_branches()[:2]))
     assert verdict.status == "retake"
