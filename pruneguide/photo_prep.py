@@ -11,7 +11,7 @@ What happens, in order (one internal function per step):
     5. _strip_metadata()  drop hidden data (GPS location, date, phone model)
     6. _check_size()      enough detail? longer side ≥ MIN_PHOTO_SIDE  (fails: too small)
     7. _shrink()          longer side ≤ MAX_PHOTO_SIDE, shape kept, never enlarged
-    8. _describe()        one line for the log, e.g. "4032×3024 HEIF → 1500×1125"
+    8. _describe()        one line for the log, e.g. "4032×3024 HEIF → 3000×2250"
 
 Every failure raises PhotoError with a message written for the user. main.py does not
 catch it (the traceback shows where it failed); app.py catches it and shows the message.
@@ -48,7 +48,7 @@ def prepare(photo: Path | str | bytes) -> tuple[Image.Image, str]:
     Input:   photo, either a file path (command line) or the raw bytes of an upload (web app)
     Output:  (image, info)
              image: PIL RGB image, upright, no metadata, longer side between MIN and MAX_PHOTO_SIDE
-             info:  one line for main.py's log, e.g. "4032×3024 HEIF → 1500×1125"
+             info:  one line for main.py's log, e.g. "4032×3024 HEIF → 3000×2250"
     Raises:  PhotoError with a user-facing message if the photo can't be used
     """
     img = _open(photo)                                  # 1
@@ -186,7 +186,7 @@ def _describe(original_size: tuple[int, int], fmt: str, img: Image.Image) -> str
     """One line for main.py's log.
 
     Input:   size before shrinking (after turning upright), format, final image
-    Output:  e.g. "4032×3024 HEIF → 1500×1125" or "1200×900 JPEG (kept size)"
+    Output:  e.g. "4032×3024 HEIF → 3000×2250" or "1200×900 JPEG (kept size)"
     """
     before = f"{original_size[0]}×{original_size[1]} {fmt}"
     if original_size == img.size:

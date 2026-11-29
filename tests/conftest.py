@@ -25,6 +25,21 @@ TRUNK_WIDTH_PX = 40
 
 
 # ── Test photos ──────────────────────────────────────────────────────────────
+REAL_PHOTO = Path(__file__).resolve().parents[1] / "demo" / "trees" / "test2_young_peach.jpg"   # bare tree, sky behind
+
+
+@pytest.fixture(scope="session")
+def real_photo() -> Image.Image:
+    """A real bare young peach (the AI steps need a real tree; they don't see drawings as trees)."""
+    from pruneguide import photo_prep
+    return photo_prep.prepare(REAL_PHOTO)[0]
+
+
+def make_spot(foliage="bare", tree_found=True, points=((240, 590), (238, 556), (236, 525))):
+    """A TreeSpot as tree_locator.py would return it."""
+    from pruneguide.models import TreeSpot
+    return TreeSpot(tree_found=tree_found, trunk_points=list(points) if tree_found else [], shape=None,
+                    foliage=foliage, method="test")
 @pytest.fixture
 def photo_dir(tmp_path: Path) -> Path:
     return tmp_path
@@ -101,11 +116,30 @@ def sample_branches() -> list[Branch]:
     return b
 
 
+def make_group(id, parent, base, centre, area_share=0.01) -> Branch:
+    """A shoot group (chunk of thin growth): points = [base, centre]."""
+    length = math.dist(base, centre) / TREE_HEIGHT_PX
+    return Branch(id=id, role="shoot_group", parent_id=parent, points=[base, centre], length=length,
+                  thickness=0.05, angle_from_vertical=_angle_from_vertical(base, centre), area_share=area_share)
+
+
+def sample_shoot_groups() -> list[Branch]:
+    """One example per shoot-group rule (trunk axis at x = 500, crown 200–800):
+       20 upright thicket · 21 hanging · 22 inward · 23 crowded centre · 24 outward, outer crown."""
+    return [
+        make_group(20, 2, (300, 480), (305, 400)),        # straight up
+        make_group(21, 3, (740, 450), (760, 520)),        # hanging down
+        make_group(22, 2, (280, 450), (360, 420)),        # base outer-left, centre toward the axis
+        make_group(23, 1, (505, 420), (470, 380)),        # base in the crown centre
+        make_group(24, 3, (760, 440), (820, 410)),        # outward, outer crown
+    ]
+
+
 def make_tree_parts(branches: list[Branch] | None = None, clutter: float = 0.0,
                     issues: list[str] | None = None) -> TreeParts:
     branches = branches if branches is not None else sample_branches()
     crown = Crown(outline=[(200, 200), (800, 200), (800, 700), (200, 700)], width=0.6,
-                  centre_axis_x=0.5, leaf_score=0.05, branch_count=len(branches))
+                  centre_axis_x=0.5, foliage="bare", branch_count=len(branches))
     return TreeParts(crown=crown, branches=branches, tree_height_px=TREE_HEIGHT_PX,
                      image_size=IMAGE_SIZE, clutter_score=clutter, quality_issues=issues or [])
 

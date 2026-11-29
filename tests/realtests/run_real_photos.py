@@ -1,10 +1,11 @@
 """Real-photo check: runs every pipeline step that is built on real tree photos and writes a report.
 
 Not a pass/fail test (that's pytest). This shows HOW WELL each step works on real trees:
-what the Tree Finder AI found, the leaf score and decision, the season check, timings,
+which tree was found (SegFormer + Qwen), the foliage verdict, SAM 2's outline after the colour
+clean-up, the season check, timings,
 and where the pipeline stops today.
 
-    python tests/realtests/run_real_photos.py                    # photos in demo/photos/ and tests/photos/
+    python tests/realtests/run_real_photos.py                    # photos in demo/trees/ and tests/photos/
     python tests/realtests/run_real_photos.py --date 2026-02-15  # pretend another date (season check)
     python tests/realtests/run_real_photos.py path/to/folder     # other photos
 
@@ -23,15 +24,15 @@ from datetime import date, datetime
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from pruneguide import (explain, leaf_check, measure, photo_check, photo_prep, render,  # noqa: E402
-                        rules, timing, tree_finder)
+                        rules, timing, tree_locator, tree_outline)
 
-DEFAULT_FOLDERS = [ROOT / "demo" / "photos", ROOT / "tests" / "photos"]
+DEFAULT_FOLDERS = [ROOT / "demo" / "trees", ROOT / "tests" / "photos"]
 RESULTS = Path(__file__).resolve().parent / "results"
 PHOTO_TYPES = {".jpg", ".jpeg", ".png", ".heic", ".webp"}
 ICON = {"ok": "✅", "stopped": "⏹", "todo": "🔧", "error": "❌", "skipped": "·"}
@@ -62,13 +63,19 @@ def run_step(record: dict, name: str, fn):
     return result
 
 
-def overlay(image: Image.Image, mask: np.ndarray | None, title: str) -> Image.Image:
-    """Photo with the tree mask in magenta, next to the plain photo, with a title bar."""
+def overlay(image: Image.Image, tree_mask, title: str) -> Image.Image:
+    """Plain photo next to the outline: structure magenta, thin growth cyan, shoot-group cut points yellow."""
     plain = image.copy()
     coloured = np.asarray(image).copy()
-    if mask is not None and mask.any():
-        coloured[mask] = (0.35 * coloured[mask] + 0.65 * np.array([255, 0, 200])).astype(np.uint8)
+    if tree_mask is not None:
+        thin = tree_mask.mask & ~tree_mask.structure
+        for part, colour in ((tree_mask.structure, (255, 0, 200)), (thin, (0, 200, 255))):
+            coloured[part] = (0.3 * coloured[part] + 0.7 * np.array(colour)).astype(np.uint8)
     coloured = Image.fromarray(coloured)
+    if tree_mask is not None:
+        draw, r = ImageDraw.Draw(coloured), max(4, image.width // 150)
+        for g in tree_mask.shoot_groups:
+            draw.ellipse([g.base[0] - r, g.base[1] - r, g.base[0] + r, g.base[1] + r], fill=(255, 230, 0), outline="black")
     for im in (plain, coloured):
         im.thumbnail((520, 520))
     sheet = Image.new("RGB", (plain.width + coloured.width + 10, max(plain.height, coloured.height) + 34), "white")
@@ -76,6 +83,42 @@ def overlay(image: Image.Image, mask: np.ndarray | None, title: str) -> Image.Im
     sheet.paste(coloured, (plain.width + 10, 34))
     ImageDraw.Draw(sheet).text((6, 10), title, fill="black")
     return sheet
+
+
+ROLE_COLOURS = {"trunk": (130, 70, 20), "leader": (0, 90, 255), "scaffold": (255, 120, 0),
+                "side": (0, 170, 80), "twig": (150, 150, 150), "shoot_group": (0, 200, 255)}
+
+
+def branch_picture(image: Image.Image, parts, tree=None) -> Image.Image:
+    """What measure.py found: one line per branch, coloured by role, with its number and angle;
+    shoot groups as thin cyan arrows from their cut point (yellow dot)."""
+    faded = (np.asarray(image) * 0.55 + 255 * 0.45).astype(np.uint8)
+    unit = max(image.size) / 800
+    if tree is not None:                                  # the whole mask, one pale colour
+        faded[tree.mask] = (0.45 * faded[tree.mask] + 0.55 * np.array((215, 80, 200))).astype(np.uint8)
+    pic = Image.fromarray(faded)
+    draw = ImageDraw.Draw(pic)
+    width = max(2, round(2.0 * unit))
+    for b in parts.branches:                              # chunk: its short shoots, all light blue
+        for shoot in b.shoots:
+            draw.line(shoot, fill=ROLE_COLOURS["shoot_group"], width=width)
+    for b in parts.branches:                              # every other branch: its own line
+        if b.role not in ("shoot_group", "twig"):
+            draw.line(b.points, fill="white", width=width + max(2, round(1.4 * unit)))
+            draw.line(b.points, fill=ROLE_COLOURS[b.role], width=width)
+    r = max(3, round(3.2 * unit))
+    for b in parts.branches:                              # yellow dot: where the chunk would be cut
+        if b.role == "shoot_group":
+            x, y = b.points[0]
+            draw.ellipse([x - r, y - r, x + r, y + r], fill=(255, 220, 0), outline="black")
+    font = ImageFont.load_default(size=max(10, round(10 * unit)))
+    for b in parts.branches:
+        if b.role not in ("shoot_group", "twig"):
+            x, y = b.points[len(b.points) // 2]
+            label = f"{b.id} {b.angle_from_vertical:.0f}°" + ("?" if b.confidence < 1 else "")
+            draw.text((x + 2, y), label, fill="black", font=font, stroke_width=2, stroke_fill="white")
+    pic.thumbnail((1100, 1100))
+    return pic
 
 
 def check_photo(path: Path, today: date, out_dir: Path) -> dict:
@@ -94,20 +137,39 @@ def check_photo(path: Path, today: date, out_dir: Path) -> dict:
         return image, info, False
 
     def s3():
-        m = tree_finder.find_tree(ctx["image"])
-        ctx["mask"] = m
-        record["mask"] = m.mask
-        return m, f"tree {m.tree_share:.0%} of photo · leaf score {m.leaf_score:.2f}", False
+        spot = tree_locator.locate(ctx["image"])
+        ctx["spot"] = spot
+        return spot, (f"{spot.method} · foliage {spot.foliage} · tree found {spot.tree_found} · "
+                      f"Qwen {spot.vlm_seconds:.0f}s"), False
 
     def s4():
-        v = leaf_check.check(ctx["mask"].leaf_score, ctx["season"])
+        v = leaf_check.check(ctx["spot"], ctx["season"])
         ctx["leaves"] = v
         return v, v.label + (f" — {v.message}" if v.message else ""), v.stop
+
+    def s4b():
+        m = tree_outline.outline(ctx["image"], ctx["spot"])
+        ctx["mask"] = m
+        record["mask"] = m
+        return m, (f"tree {m.tree_share:.0%} of photo · kept {m.kept_share:.0%} of SAM's area · "
+                   f"structure {m.structure.mean():.0%} · {len(m.shoot_groups)} shoot groups · "
+                   f"issues {', '.join(m.issues) or '-'}"), False
 
     def s5():
         parts = measure.build_tree_parts(ctx["mask"], ctx["image"])
         ctx["parts"] = parts
-        return parts, f"{len(parts.branches)} parts · clutter {parts.clutter_score:.2f}", False
+        (out_dir / "branches").mkdir(exist_ok=True)
+        record["branches"] = f"branches/{path.stem}_branches.jpg"
+        right = branch_picture(ctx["image"], parts, ctx["mask"])
+        left = ctx["image"].copy()
+        left.thumbnail(right.size)
+        pair = Image.new("RGB", (left.width + right.width + 12, right.height), "white")
+        pair.paste(left, (0, 0))
+        pair.paste(right, (left.width + 12, 0))
+        pair.save(out_dir / record["branches"], quality=88)                  # photo | branches
+        roles = {r: sum(b.role == r for b in parts.branches) for r in ROLE_COLOURS}
+        return parts, (" · ".join(f"{n} {r}" for r, n in roles.items() if n) + f" · clutter {parts.clutter_score:.2f}"
+                       + (f" · issues {', '.join(parts.quality_issues)}" if parts.quality_issues else "")), False
 
     def s6():
         v = photo_check.check(ctx["parts"])
@@ -130,15 +192,17 @@ def check_photo(path: Path, today: date, out_dir: Path) -> dict:
         img.save(out_dir / f"{path.stem}_plan.png")
         return img, f"{path.stem}_plan.png", False
 
-    for name, fn in [("1 Season", s1), ("2 Prepare photo", s2), ("3 Find tree (AI)", s3),
-                     ("4 Leaf check", s4), ("5 Detect branches", s5), ("6 Clutter + quality", s6),
-                     ("7 Colour branches", s7), ("8 Explanations", s8), ("9 Draw plan", s9)]:
+    for name, fn in [("1 Season", s1), ("2 Prepare photo", s2), ("3 Locate tree (AI)", s3),
+                     ("4 Leaf check", s4), ("5 Outline tree (AI)", s4b), ("6 Detect branches", s5),
+                     ("7 Clutter + quality", s6), ("8 Colour branches", s7), ("9 Explanations", s8),
+                     ("10 Draw plan", s9)]:
         run_step(record, name, fn)
 
     if record["image"] is not None:
         mask = record["mask"]
-        title = f"{path.name} · {tree} · " + (f"tree {mask.mean():.0%} of photo" if mask is not None else "no mask")
-        record["overlay"] = f"{path.stem}_overlay.jpg"
+        title = f"{path.name} · {tree} · " + (f"tree {mask.tree_share:.0%} of photo" if mask is not None else "no outline")
+        (out_dir / "outline").mkdir(exist_ok=True)
+        record["overlay"] = f"outline/{path.stem}_overlay.jpg"
         overlay(record["image"], mask, title).save(out_dir / record["overlay"], quality=88)
     return record
 
@@ -156,7 +220,9 @@ def write_report(records: list[dict], today: date, out_dir: Path) -> Path:
     for r in records:
         lines += [f"## {r['photo'].name} ({r['tree']})", ""]
         if r.get("overlay"):
-            lines += [f"![{r['photo'].name}]({r['overlay']})", "", "Left: photo · right: what the Tree Finder AI kept as our tree (magenta).", ""]
+            lines += [f"![{r['photo'].name}](<{r['overlay']}>)", "", "Left: photo · right: our tree after SAM 2 + colour clean-up: structure (branches) magenta, thin growth cyan, shoot-group cut points yellow.", ""]
+        if r.get("branches"):
+            lines += [f"![branches](<{r['branches']}>)", "", "Left: photo · right: mask (pale) with one line per branch: trunk brown · leader blue · main limbs orange · side green. Light blue = chunk of short shoots, yellow dot = where it would be cut. ? = less certain.", ""]
         lines += ["| Step | | Time | Result |", "|---|---|---|---|"]
         for name, status, seconds, summary in r["steps"]:
             lines.append(f"| {name} | {ICON[status]} | {seconds:.2f}s | {summary} |")
@@ -168,9 +234,12 @@ def write_report(records: list[dict], today: date, out_dir: Path) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the built pipeline steps on real photos and write a report.")
-    parser.add_argument("folders", nargs="*", type=Path, help="photo folders (default: demo/photos, tests/photos)")
+    parser.add_argument("folders", nargs="*", type=Path, help="photo folders (default: demo/trees, tests/photos)")
     parser.add_argument("--date", type=date.fromisoformat, default=date.today(), help="season date, YYYY-MM-DD")
+    parser.add_argument("--no-vlm", action="store_true", help="skip Qwen: much faster, leaves not checked")
     args = parser.parse_args()
+    if args.no_vlm:                              # fast run: no Qwen (foliage "not checked")
+        tree_locator._ask_vlm = lambda image: (None, None, 0.0)
 
     photos = sorted(p for folder in (args.folders or DEFAULT_FOLDERS) if folder.is_dir()
                     for p in folder.iterdir() if p.suffix.lower() in PHOTO_TYPES)
@@ -185,7 +254,7 @@ def main() -> None:
         record = check_photo(path, args.date, out_dir)
         for name, status, seconds, summary in record["steps"]:
             if status != "skipped":
-                print(f"  {ICON[status]} {name:<20} {seconds:5.2f}s  {summary}")
+                print(f"  {ICON[status]} {name:<22} {seconds:5.2f}s  {summary}")
         records.append(record)
     report = write_report(records, args.date, out_dir)
     print(f"\nReport: {report.relative_to(ROOT)}")

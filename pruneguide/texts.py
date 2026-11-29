@@ -78,6 +78,18 @@ DEPTH_CHECKS = {
         "if_yes": "Cut it where it starts.",
         "if_no": "Keep it.",
     },
+    "inward_group": {
+        "detail": "This group of thin shoots seems to grow into the centre of the tree",
+        "check": "standing under the tree, do these shoots point toward the middle?",
+        "if_yes": "Cut the whole group off where it grows from the branch (at the ✂ mark).",
+        "if_no": "Keep it: it carries fruit buds.",
+    },
+    "crowded_group": {
+        "detail": "This group of thin shoots seems to sit in a crowded part of the crown",
+        "check": "is it inside the crown, touching other shoots or shaded by branches right above it?",
+        "if_yes": "Cut the whole group off where it grows from the branch (at the ✂ mark), so light reaches the centre.",
+        "if_no": "Keep it: it has room and light, and carries fruit buds.",
+    },
 }
 
 BIG_BRANCH_METHOD = [
@@ -100,12 +112,18 @@ PHOTO_TIPS = [
     "Get the whole tree in the photo, with a little space around it.",
     "Stand 5–10 m away and hold the phone level, not pointing up.",
     "Make sure the sky is behind the crown, not another tree or a house.",
+    "Upload the original photo from your phone, not one sent through a messenger: those are made smaller, and thin branches get lost.",
 ]
 
 # Photo decision tree messages
 TOO_LEAFY = ("🍃 This tree still has leaves, so its branches can't be seen. "
              "Take the photo after the leaves have fallen. Best time to prune {tree}: {months}.")
+IN_BLOOM = ("🌸 This tree is in bloom, so the flowers hide its branches. "
+            "Take the photo when it is bare. Best time to prune {tree}: {months}.")
 PARTLY_LEAFY = "🍃 Some leaves hide branches, so some results are less certain."
+LEAVES_UNCHECKED = "We couldn't check the photo for leaves, so some results are less certain."
+NO_TREE = ("🌳 We couldn't find a fruit tree in this photo. Take a photo of one tree, "
+           "with the whole tree and the bottom of its trunk in the picture.")
 TOO_CLUTTERED = ("Another tree or a busy background is behind this tree. "
                  "Step to the side so the crown is against the sky, and take the photo again.")
 SOME_CLUTTER = "Busy background: some results are less certain."
@@ -116,8 +134,36 @@ QUALITY_ISSUES = {
     "too_few_branches": "we found too few branches",
     "tree_too_small": "the tree is too small in the photo",
     "tree_too_big": "the tree fills almost the whole photo",
-    "touches_edge": "the tree is cut off at the edge of the photo",
+    "no_trunk_base": "step back so the bottom of the trunk is in the photo",
+    "branches_like_background": ("the branches look the same colour as the sky behind them "
+                                 "(snow on the branches?); take the photo when the branches are clear"),
 }
+
+# Photo problems that never stop the plan: shown as a warning next to it (photo_check.py)
+WARNING_ISSUES = {
+    "touches_edge": ("⚠️ The tree touches the edge of the photo, so we treat it as ending there. "
+                     "Consider retaking the photo with the whole tree in it."),
+    "dense_crown": ("🌿 This crown is very dense, so we only assessed the trunk and main limbs. "
+                    "Thin it gradually, at most one third per year."),
+}
+
+# Prompt for Qwen2.5-VL (tree_locator.py). {width} and {height} are filled in with the image size.
+# The answer is read by code: keep the JSON keys and labels exactly as they are.
+VLM_PROMPT = """You help a fruit-tree pruning app. The photo is {width}×{height} pixels.
+Find the MAIN TREE: the fruit tree closest to the camera whose trunk reaches the ground.
+Answer with JSON only:
+{{
+  "tree_found": true or false,
+  "trunk_point": [x, y],
+  "foliage": "bare" or "partly_leafy" or "leafy" or "in_bloom"
+}}
+trunk_point: roughly where the main trunk meets the ground, in pixels of this image (x from the left, y from the top).
+foliage:
+- bare: no leaves, branches clearly visible
+- partly_leafy: some leaves, but most branches still visible
+- leafy: leaves hide most of the branches
+- in_bloom: flowers hide most of the branches (a few buds or single flowers = bare)
+If there is no fruit tree in the photo, answer {{"tree_found": false}}."""
 
 # Season
 WRONG_SEASON = "⚠️ Don't cut now! Best time to prune {tree}: {windows}. Dead, broken or diseased wood and water sprouts can be removed any time."

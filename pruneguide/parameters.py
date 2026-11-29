@@ -14,11 +14,10 @@ and any distance from the tree:
 """
 
 # ── Photo checks ──────────────────────────────────────────────────────────────
-# Leaf score = share of the tree crown covered by leaves (0 = bare, 1 = full).
-LEAF_SHARE_BARE = 0.15          # tuned · below this: bare tree, normal plan
-LEAF_SHARE_MAX = 0.40           # tuned · above this: too leafy, ask for a photo after leaf fall
-#                                 between the two: partly leafy, we still try (results less certain)
+# Foliage comes from Qwen2.5-VL as a label (tree_locator.py → leaf_check.py):
+#   bare → normal plan · partly_leafy → we still try, results less certain · leafy / in_bloom → stop
 PARTLY_LEAFY_CONFIDENCE = 0.8   # tuned · detection confidence is multiplied by this on partly leafy photos
+UNCHECKED_CONFIDENCE = 0.8      # tuned · same, when the foliage could not be checked (Qwen not reachable)
 
 # Clutter score = how busy the background behind the crown is (0 = clean sky, 1 = hopeless).
 CLUTTER_CLEAN = 0.2             # tuned · below this: normal plan
@@ -30,7 +29,10 @@ MAX_DETACHED_SHARE = 0.15       # tuned · share of tree pixels not connected to
 
 # Photo preparation (photo_prep.py). Pixel sizes here only set the processing size,
 # they are never used for decisions.
-MAX_PHOTO_SIDE = 1500           # longer side after shrinking; larger photos are shrunk, smaller ones kept
+MAX_PHOTO_SIDE = 3000           # longer side after shrinking; larger photos are shrunk, smaller ones kept.
+#                                 High on purpose: thin branches need pixels (a phone original keeps 2× the
+#                                 detail of 1500 px). The AI models shrink internally anyway; only the colour
+#                                 clean-up and measuring work at this size.
 MIN_PHOTO_SIDE = 600            # longer side below this → too little detail, ask for a larger photo
 ALLOWED_FORMATS = ("JPEG", "PNG", "HEIF", "WEBP")   # HEIF = iPhone photos (.heic), via pillow-heif
 
@@ -56,9 +58,34 @@ NARROW_FORK_DEG = 45            # nebraska_p6_narrow_crotch, pnw_p2_narrow_crotc
 INWARD_MIN_SHARE = 0.10         # tuned · tip this much closer to the trunk axis than the base
 CROSSING_DEFAULT = "yellow"     # a 2D photo can't show depth; red only when obvious
 PROTECT_MAIN_LIMBS = True       # trunk, leader and main limbs are never automatically red
-MAIN_LIMB_MIN_THICKNESS = 0.40  # tuned · thicker than 40 % of the trunk = main limb
+MAIN_LIMB_MIN_THICKNESS = 0.40  # tuned · from the trunk or leader and thicker than 40 % of the trunk = main limb …
+MAIN_LIMB_MIN_LENGTH = 0.20     # tuned · … or longer than 20 % of tree height (young trees have slim main limbs)
 TWIG_MAX_LENGTH = 0.05          # tuned · shorter than 5 % of tree height = twig, ignored
 MAX_TILT_CORRECTION_DEG = 5     # tuned · trunk tilt up to this = phone tilt → corrected; more = tree leans → not corrected, angles less certain
+
+# Shoot groups (chunks of thin growth, kept or cut as a whole at their base; rules.py)
+SHOOT_GROUP_UP_DEG = 25         # tuned · group pointing within 25° of straight up = upright thicket → 🔴 (water sprouts)
+SHOOT_GROUP_DOWN_DEG = 110      # tuned · group pointing more than 110° from up = hanging → 🔴
+CENTRE_ZONE_SHARE = 0.25        # tuned · base within 25 % of the crown width from the trunk axis = crown centre
+#                                 groups in the centre, growing inward, or right above / below another group
+#                                 (SHADE_DISTANCE) → 🟡 depth unknown, with a check at the tree
+
+# ── Measuring (measure.py) ────────────────────────────────────────────────────
+LEADER_MAX_DEG = 30             # tuned · the trunk continues / a leader is within 30° of straight up
+TRUNK_SIDE_SHOOT_SHARE = 0.25   # tuned · the trunk goes on past a fork only if the other arms carry < 25 % of it
+ANGLE_SAMPLE_SHARE = 0.05       # tuned · a branch's direction is taken over its first 5 % of tree height
+CROSSING_STRAIGHT_DEG = 30      # tuned · 4 arms with two pairs this close to straight = two branches crossing
+CHILD_THICKER_RATIO = 1.3       # tuned · a "child" 1.3 × thicker than its parent is probably the wrong parent
+LOW_CONFIDENCE = 0.6            # tuned · branches through a crossing or closing a loop → 🟡 check at the tree
+LEANING_CONFIDENCE = 0.8        # tuned · trunk leans more than MAX_TILT_CORRECTION_DEG: angles less certain
+# Extreme crown: too many branches to judge one by one → only trunk, leader and main limbs are assessed
+MAX_HOLE_SHARE = 0.0001         # tuned · holes up to 0.01 % of the photo are filled (rough bark), larger are real gaps
+MAX_FORK_SHARE = 0.015          # tuned · two forks closer than this (share of the photo's longer side) can be one
+# A chunk = a spot where many short shoots sprout (measure.py). Every other branch gets its own line.
+CHUNK_SHORT_SHOOT = 0.10        # tuned · a shoot shorter than 10 % of tree height, with nothing growing from it
+CHUNK_MIN_SHOOTS = 4            # tuned · at least 4 such shoots within CROWDED_DISTANCE on one branch = a chunk
+MAX_CHUNKS_PER_BRANCH = 2       # agreed · at most this many cut points on one branch
+MAX_ASSESSED_BRANCHES = 60      # tuned · more branches than this (twigs not counted) = dense
 
 # ── Not too much in one year ──────────────────────────────────────────────────
 MAX_REMOVAL_SHARE = 1 / 3       # nebraska_p8_removal_limit_2
@@ -92,27 +119,59 @@ CUT_OFFSET_SHARE = 0.03         # tuned · cut mark this far from the fork (outs
 MAX_YELLOWS_IN_WALKTHROUGH = None   # None = show all
 
 # ── Models ────────────────────────────────────────────────────────────────────
-SEGMENTATION_MODEL = "nvidia/segformer-b2-finetuned-ade-512-512"   # Tree Finder AI (tree_finder.py)
+SEGMENTATION_MODEL = "nvidia/segformer-b2-finetuned-ade-512-512"   # tree shapes + trunk pixels (tree_locator.py)
+VLM_MODEL = "qwen2.5vl:3b"      # photo verdict + which tree is ours, via Ollama (tree_locator.py)
+VLM_URL = "http://localhost:11434/api/generate"
+VLM_TIMEOUT_S = 90              # no answer in time → go on without the verdict (UNCHECKED_CONFIDENCE)
+VLM_IMAGE_PIXELS = 1_000_000    # photo sent to Qwen at about this size, both sides multiples of 28:
+#                                 then Qwen's coordinates match the image exactly
+SAM_MODEL = "facebook/sam2.1-hiera-small"   # outline of our tree (tree_outline.py)
 
-# ── Tree Finder (tree_finder.py) ──────────────────────────────────────────────
-# Class names are SegFormer's ADE20K labels (lower case).
-TREE_CLASSES = ("tree", "palm")                 # always kept as tree
-SKY_CLASSES = ("sky",)                          # always removed
-BACKGROUND_CLASSES = (                          # always removed: ground, buildings, objects behind the tree
-    "grass", "earth", "field", "road", "sidewalk", "path", "floor", "sand",
-    "water", "sea", "river", "mountain", "hill", "rock",
-    "building", "house", "skyscraper", "wall", "fence", "railing",
-    "car", "person",
-)
-#   Every other class ("plant", "flower", "pole", …) counts as "unclear": kept only right next to
-#   tree pixels, because thin bare twigs are sometimes labelled as something else.
-NEAR_TREE_SHARE = 0.02          # tuned · "right next to" = within 2 % of the photo's longer side
-CLOSE_GAPS_SHARE = 0.004        # tuned · close gaps up to 0.4 % of the longer side (broken thin branches)
-MIN_TREE_PART_SHARE = 0.01      # tuned · a separate shape must cover ≥ 1 % of the photo to count as a tree
+# ── Locate the tree (tree_locator.py) ─────────────────────────────────────────
+TREE_CLASSES = ("tree", "palm")  # SegFormer (ADE20K) classes that count as tree; everything else is not
+CLOSE_GAPS_SHARE = 0.004        # tuned · join tree pieces up to 0.4 % of the photo's longer side apart
+MIN_TREE_PART_SHARE = 0.01      # tuned · a tree shape must cover ≥ 1 % of the photo
+TRUNK_POINTS = 3                # points on the trunk given to SAM 2 (more points → whole tree, not a part)
+TRUNK_POINTS_SPAN = 0.15        # tuned · the points are spread over the lowest 15 % of the tree's height
+TRUNK_BASE_MIN_Y = 0.5          # the trunk base must be in the lower half of the photo, else "no trunk base"
 
-# Leaf score: a tree pixel counts as "leaf" if its colour is green enough (HSV colour space)
-LEAF_HUE_RANGE = (60, 170)      # degrees on the colour wheel: yellow-green … blue-green
-LEAF_MIN_SATURATION = 0.20      # 0 = grey, 1 = pure colour; bark and grey sky are below this
-LEAF_MIN_BRIGHTNESS = 0.15      # very dark pixels are ignored (shadows)
+# ── Outline the tree (tree_outline.py) ────────────────────────────────────────
+# SAM 2 gives the AREA of our tree (branches + sky gaps between them). The colour clean-up then
+# removes pixels with the gap (sky) colour, not the bark colour, and keeps what is connected to the trunk.
+TRUNK_SAMPLE_SHARE = 0.005       # tuned · bark colour from discs this big (share of longer side) on the trunk points
+GAP_SKIP_BOTTOM = 0.20          # tuned · learn the gap colour above the lowest 20 % of the tree (not the ground)
+GAP_RING_SHARE = 0.02           # tuned · from a ring this wide (share of the longer side) around the area
+GAP_MAX_DISTANCE = 2.0          # tuned · a pixel is gap if this close to a gap colour (in that colour's spreads);
+#                                 larger removes more (also thin twigs), smaller keeps more sky
+COLOUR_MARGIN = 1.0             # tuned · …and it must be this much closer to the gap colour than to the bark
+MIN_BRANCH_THICKNESS = 0.18     # agreed · thinner than 18 % of the trunk = thin growth → shoot groups, not branches
+MIN_BRANCH_RADIUS_PX = 2        # the disc used for this is never smaller than 2 px: with 1 px the setting has
+#                                 no effect on small photos (a pixel limit, only so small and large photos behave alike)
+MIN_SHOOT_GROUP_SHARE = 0.0005  # tuned · shoot groups smaller than 0.05 % of the tree's area are ignored
+#                                 (measure.py merges groups on the same branch closer than CROWDED_DISTANCE)
+MAX_BRIDGE_SHARE = 0.05         # tuned · loose structure pieces are reconnected if a path through the mask to the
+#                                 tree is shorter than 5 % of the tree's height
+MAX_CHUNK_SHARE = 0.10          # agreed · a chunk holding more than 10 % of the tree is split where it joins the
+#                                 branches; if it can't be split it may only be 🟡, never cut as a whole
+MIN_TREE_IN_AREA = 0.10         # tuned · less than 10 % of the area left → branches look like the sky
+#                                 (e.g. snow on the branches) → clean-up skipped, retake
+
+# Local contrast: removes the hazy gaps between twigs (each pixel compared with its surroundings)
+CONTRAST_WINDOW = 0.012         # tuned · size of "right next to it": 1.2 % of the photo's longer side
+CONTRAST_SHARE = 0.35           # tuned · a branch pixel is ≥ 35 % of the way from the local sky to the bark
+CONTRAST_BARK_MARGIN = 12       # tuned · or this close to the bark's brightness (0–255)
+CONTRAST_MIN_GAP = 40           # tuned · applied only where the surroundings are this much brighter than bark
+
+# SAM check: an outline that reaches much less high or wide than SegFormer's rough shape is asked again
+SAM_MIN_REACH = 0.7             # tuned · must reach 70 % of the rough shape's height and width
+SAM_MIN_INSIDE = 0.8            # tuned · a second outline must lie ≥ 80 % in or near the rough shape (no leaks)
+SAM_SHAPE_MARGIN = 0.03         # tuned · "near the shape" = within 3 % of the photo's longer side
+TRUNK_GROUND_OFFSET = 0.12      # tuned · "not this" points this far left / right of the trunk base (share of height)
+# Ground stuck to the trunk: flat patches beside the lower trunk are removed
+TRUNK_ZONE = 0.40               # tuned · looked for in the lowest 40 % of the tree
+TRUNK_CORRIDOR = 1.8            # tuned · column kept around the trunk: 1.8 × the trunk's width
+LIMB_RISE = 0.10                # tuned · a piece beside the trunk rising less than 10 % of the tree is ground
+
+# ── Explanation texts (written once, offline: scripts/build_explanations.py) ──
 LLM_MODEL = "qwen2.5:7b"        # via Ollama
 LLM_TIMEOUT_S = 20

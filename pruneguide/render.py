@@ -1,4 +1,4 @@
-"""Step 9 · Draw plan: coloured branches on the photo.
+"""Step 10 · Draw plan: coloured branches on the photo.
 
 plan_image():   Pillow image (for main.py logs and the PDF): coloured lines, numbers, reason icons, ✂ marks
 plan_figure():  Plotly figure for the app: same drawing + hover text + Original / Plan button

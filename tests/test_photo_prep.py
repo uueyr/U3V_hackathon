@@ -30,7 +30,7 @@ def test_phone_photo_is_turned_upright(photo_dir):
 def test_large_photo_is_shrunk_keeping_its_shape(photo_dir):
     img, info = prepare(save_phone_jpeg(photo_dir / "phone.jpg"))
     assert max(img.size) == P.MAX_PHOTO_SIDE
-    assert img.size == (1125, 1500)                      # 3024×4032 shrunk by the same factor
+    assert img.size == (2250, 3000)                      # 3024×4032 shrunk by the same factor
     assert "→" in info
 
 
@@ -62,7 +62,7 @@ def test_transparent_areas_become_white(photo_dir):
 def test_iphone_heic_is_supported(photo_dir):
     pillow_heif.from_pillow(Image.new("RGB", (4000, 3000), (100, 160, 220))).save(photo_dir / "iphone.heic")
     img, info = prepare(photo_dir / "iphone.heic")
-    assert img.size == (1500, 1125)
+    assert img.size == (3000, 2250)
     assert "HEIF" in info
 
 

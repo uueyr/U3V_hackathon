@@ -26,8 +26,8 @@ The tool also warns when it is the wrong season to cut, and asks for a better ph
 | Architecture and design | ✅ [`docs/architecture_high_level.md`](docs/architecture_high_level.md) |
 | Knowledge base: 81 guide passages, pruning seasons for 7 tree types | ✅ [`data/`](data/) |
 | Pipeline skeleton (`main.py`, one file per step) | ✅ |
-| Season check, leaf check, photo quality check | ✅ |
-| Tree finder, branch measuring, rules, explanations, drawing, PDF, result check | 🔧 in progress |
+| Season check, tree detection (SegFormer + Qwen2.5-VL + SAM 2), leaf check, branch measuring, photo quality check | ✅ |
+| Rules, explanations, drawing, PDF, result check | 🔧 in progress |
 | Web app (Streamlit) | 🔧 planned |
 
 ## Quick start
@@ -36,6 +36,8 @@ The tool also warns when it is the wrong season to cut, and asks for a better ph
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+brew install ollama && ollama serve &   # local AI server
+ollama pull qwen2.5vl:3b                 # photo verdict model (~3.2 GB)
 
 # run the pipeline on one photo, step by step
 python main.py path/to/tree.jpg --tree apple

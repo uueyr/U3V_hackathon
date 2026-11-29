@@ -1,4 +1,4 @@
-"""Step 10 · Build PDF: the saved plan.
+"""Step 11 · Build PDF: the saved plan.
 
 Job:     page 1: tree type, date, season result, bare photo + coloured photo, summary;
          page 2+: one entry per numbered branch (why, why yellow, check → action, how to cut, sources),

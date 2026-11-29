@@ -24,9 +24,20 @@ def test_busy_background_stops():
 
 
 def test_quality_issues_ask_for_a_retake_in_plain_words():
-    verdict = photo_check.check(make_tree_parts(issues=["touches_edge"]))
+    verdict = photo_check.check(make_tree_parts(issues=["no_trunk_base"]))
     assert verdict.stop and verdict.status == "retake"
-    assert "cut off at the edge" in verdict.message
+    assert "bottom of the trunk" in verdict.message
+
+
+def test_touching_the_edge_only_warns():
+    verdict = photo_check.check(make_tree_parts(issues=["touches_edge"]))
+    assert not verdict.stop and verdict.label == "ok" and verdict.confidence_factor == 1.0
+    assert "touches the edge" in verdict.message and "retaking" in verdict.message
+
+
+def test_edge_warning_is_kept_next_to_other_messages():
+    verdict = photo_check.check(make_tree_parts(clutter=(P.CLUTTER_CLEAN + P.CLUTTER_MAX) / 2, issues=["touches_edge"]))
+    assert verdict.label == "some_clutter" and "touches the edge" in verdict.message
 
 
 def test_too_few_branches_ask_for_a_retake():

@@ -97,3 +97,37 @@ def test_never_more_than_one_third_cut_in_one_year():
     wood = lambda ids: sum(by_id[i].length * by_id[i].thickness for i in ids)
     reds = [i for i, d in decisions.items() if d.colour == "red"]
     assert wood(reds) <= P.MAX_REMOVAL_SHARE * wood(by_id) + 1e-9
+
+
+# ── Shoot groups: chunks of thin growth, kept or cut as a whole at their base ─
+def group_parts():
+    from conftest import sample_shoot_groups
+    return make_tree_parts(branches=sample_branches() + sample_shoot_groups())
+
+
+@not_built
+def test_upright_shoot_group_is_red_cut_at_its_base():
+    d = decide(group_parts())[20]
+    assert d.colour == "red" and d.cut_point_px is not None
+
+
+@not_built
+def test_hanging_shoot_group_is_red():
+    assert decide(group_parts())[21].colour == "red"
+
+
+@not_built
+def test_inward_shoot_group_is_yellow_depth_unknown():
+    d = decide(group_parts())[22]
+    assert d.colour == "yellow" and "depth_unknown" in d.yellow_reasons
+
+
+@not_built
+def test_shoot_group_in_the_crown_centre_is_yellow_depth_unknown():
+    d = decide(group_parts())[23]
+    assert d.colour == "yellow" and "depth_unknown" in d.yellow_reasons
+
+
+@not_built
+def test_outward_shoot_group_on_the_outer_crown_is_kept():
+    assert decide(group_parts())[24].colour == "green"

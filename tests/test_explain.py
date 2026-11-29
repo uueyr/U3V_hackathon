@@ -41,3 +41,17 @@ def test_no_explanation_tells_the_user_to_ask_an_expert(tree_parts):
     for e in explain.explain_all(sample_decisions(), tree_parts):
         text = " ".join(filter(None, [e.why, e.how, e.check, e.if_yes, e.if_no])).lower()
         assert "expert" not in text
+
+
+# ── passages_for(): guide passages by topic ──────────────────────────────────
+@not_built
+def test_passages_for_a_topic_have_source_and_page():
+    hits = explain.passages_for("water_sprouts", k=3)
+    assert 1 <= len(hits) <= 3
+    for source, text in hits:
+        assert source.passage_id and source.source and source.page > 0 and text
+
+
+@not_built
+def test_passages_for_unknown_topic_is_empty():
+    assert explain.passages_for("bananas") == []

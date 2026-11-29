@@ -13,7 +13,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 Colour = Literal["green", "yellow", "red"]
-Role = Literal["trunk", "leader", "scaffold", "side", "twig"]
+Role = Literal["trunk", "leader", "scaffold", "side", "twig", "shoot_group"]
+#  shoot_group: a "chunk" of thin growth (thinner than MIN_BRANCH_THICKNESS of the trunk) that
+#  grows from one branch; kept or cut as a whole at its base (thinning cut)
 Season = Literal["winter", "spring", "summer", "autumn"]
 YellowReason = Literal[
     "unclear_in_photo",     # 👁  detection unsure / branch looks foreshortened
@@ -44,18 +46,54 @@ class SeasonResult(BaseModel):
     summary: str                      # one line for the step log
 
 
-# ── Steps 2–3 · Photo + tree mask (detect.py) ────────────────────────────────
+Foliage = Literal["bare", "partly_leafy", "leafy", "in_bloom"]
+
+
+# ── Step 3 · Locate tree (tree_locator.py) ───────────────────────────────────
+@dataclass
+class TreeSpot:
+    """Where our tree is and what the photo looks like. No outline yet."""
+    tree_found: bool                  # False → no tree shape found, or Qwen says there is no fruit tree
+    trunk_points: list[tuple[int, int]]   # pixels on our trunk, lowest first: the prompt for SAM 2
+    shape: Any                        # numpy bool array: SegFormer's rough shape of our tree (for the log)
+    foliage: Foliage | None           # Qwen's label; None = could not be checked (Ollama not reachable)
+    method: str                       # "qwen+segformer" or "segformer" (Qwen not reachable / no answer)
+    vlm_answer: str | None = None     # Qwen's raw answer, for the log
+    vlm_seconds: float = 0.0
+
+
+# ── Step 5 · Outline tree (tree_outline.py) ──────────────────────────────────
+@dataclass
+class ShootGroup:
+    """One chunk of thin growth (twigs, spurs) that touches the structure at one place."""
+    mask: Any                         # bool array (H×W): the chunk's pixels
+    base: tuple[int, int]             # where it touches the structure, pixels: the cut point
+    centre: tuple[int, int]           # middle of the chunk, pixels: base → centre = its direction
+    area_share: float                 # share of the tree's area (SAM) it covers
+    tree_share: float = 0.0           # share of the tree's own pixels (mask): how much cutting it removes
+
+
+
 @dataclass
 class TreeMask:
-    """Output of the Tree Finder AI. Holds image arrays, so a dataclass, not Pydantic."""
-    mask: Any                         # numpy bool array (H×W): True = tree
+    """Our tree, pixel by pixel. Holds image arrays, so a dataclass, not Pydantic."""
+    mask: Any                         # numpy bool array (H×W): True = trunk and branches (sky gaps removed)
+    area: Any                         # numpy bool array: SAM 2's area of the tree (incl. gaps) → crown outline
+    structure: Any                    # bool array: the parts at least MIN_BRANCH_THICKNESS of the trunk thick
+    #                                   (trunk, limbs, side branches) → measure.py turns it into branches
+    shoot_groups: list                # list[ShootGroup]: the thin rest of the mask, split into chunks
     image: Any                        # PIL image of the mask, for saving / debugging
-    tree_share: float                 # share of the photo covered by the tree
-    leaf_score: float                 # 0 = bare, 1 = full of leaves
-    method: str                       # "threshold" or the segmentation model name
+    tree_share: float                 # share of the photo covered by the mask
+    trunk_base: tuple[int, int]       # lowest trunk point, pixels: where measure.py starts the trunk
+    kept_share: float                 # share of the area left after removing the gaps (low = can't separate)
+    cleaned: bool                     # True if the colour clean-up ran; False → mask = SAM's area
+    issues: list[str]                 # photo problems found here, keys of texts.QUALITY_ISSUES;
+    #                                   measure.py copies them into TreeParts.quality_issues
+    method: str                       # e.g. "sam2.1-hiera-small+colour"
+    foliage: str | None = None        # Qwen's label, handed on to TreeParts.crown
 
 
-# ── Steps 4 + 6 · Photo decisions (decisions.py) ─────────────────────────────
+# ── Steps 4 + 7 · Photo decisions (leaf_check.py, photo_check.py) ────────────
 class PhotoVerdict(BaseModel):
     label: str                        # e.g. "bare", "partly_leafy", "ok"
     stop: bool = False                # True → no plan, show message
@@ -64,7 +102,7 @@ class PhotoVerdict(BaseModel):
     confidence_factor: float = 1.0    # applied to detection confidence (partly leafy / clutter)
 
 
-# ── Step 5 · TreeParts (measure.py) ──────────────────────────────────────────
+# ── Step 6 · TreeParts (measure.py) ──────────────────────────────────────────
 class Branch(BaseModel):
     id: int
     role: Role
@@ -76,13 +114,19 @@ class Branch(BaseModel):
     fork_angle: float | None = None   # degrees between branch and parent at the fork
     confidence: float = 1.0           # how sure detection is about this branch (0–1)
     near_clutter: bool = False        # close to a busy part of the background
+    area_share: float | None = None   # shoot_group only: share of the crown it covers
+    tree_share: float | None = None   # shoot_group only: share of the tree it holds; > MAX_CHUNK_SHARE → only 🟡
+    shoots: list[list[tuple[int, int]]] = Field(default_factory=list)   # shoot_group only: the short
+    #                                   shoots it consists of, pixels: ONLY for drawing
+    patches: list[tuple[int, int]] = Field(default_factory=list)   # shoot_group only: middles of the
+    #                                   patches this cut point stands for, pixels: ONLY for drawing
 
 
 class Crown(BaseModel):
     outline: list[tuple[int, int]]    # pixels: ONLY for drawing
     width: float                      # share of tree height
     centre_axis_x: float              # trunk axis, share of image width
-    leaf_score: float
+    foliage: str | None = None        # Qwen's label, e.g. "bare"
     branch_count: int
 
 
@@ -95,7 +139,7 @@ class TreeParts(BaseModel):
     quality_issues: list[str] = Field(default_factory=list)
 
 
-# ── Step 7 · Branch decisions (rules.py) ─────────────────────────────────────
+# ── Step 8 · Branch decisions (rules.py) ─────────────────────────────────────
 class BranchDecision(BaseModel):
     branch_id: int
     colour: Colour
@@ -110,7 +154,7 @@ class BranchDecision(BaseModel):
     user_choice: Literal["cut", "keep"] | None = None   # answer to a 🟡 check
 
 
-# ── Step 8 · Explanations (explain.py) ───────────────────────────────────────
+# ── Step 9 · Explanations (explain.py) ───────────────────────────────────────
 class Source(BaseModel):
     passage_id: str                   # id in data/knowledge.csv
     source: str
