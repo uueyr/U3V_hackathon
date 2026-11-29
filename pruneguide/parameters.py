@@ -66,13 +66,16 @@ MAX_TILT_CORRECTION_DEG = 5     # tuned · trunk tilt up to this = phone tilt �
 # Shoot groups (chunks of thin growth, kept or cut as a whole at their base; rules.py)
 SHOOT_GROUP_UP_DEG = 25         # tuned · group pointing within 25° of straight up = upright thicket → 🔴 (water sprouts)
 SHOOT_GROUP_DOWN_DEG = 110      # tuned · group pointing more than 110° from up = hanging → 🔴
-CENTRE_ZONE_SHARE = 0.25        # tuned · base within 25 % of the crown width from the trunk axis = crown centre
-#                                 groups in the centre, growing inward, or right above / below another group
-#                                 (SHADE_DISTANCE) → 🟡 depth unknown, with a check at the tree
+#                                 a group is upright / hanging only if MOST of its shoots are; growing inward → 🟡
 
 # ── Measuring (measure.py) ────────────────────────────────────────────────────
 LEADER_MAX_DEG = 30             # tuned · the trunk continues / a leader is within 30° of straight up
-TRUNK_SIDE_SHOOT_SHARE = 0.25   # tuned · the trunk goes on past a fork only if the other arms carry < 25 % of it
+FORK_SHARE = 0.35               # tuned · an arm with ≥ 35 % of the strongest arm's wood is a real fork (ends the trunk)
+TURN_PENALTY_DEG = 140          # tuned · a branch prefers to go straight: an arm turning this far counts least …
+TURN_MIN_WEIGHT = 0.15          # tuned · … but never less than 15 % of its wood
+CROTCH_SHARE = 0.10             # tuned · a strong arm leaving a limb within 10 % of tree height is a limb too
+MIN_BRANCH_LENGTH = 0.08        # tuned · shorter than 8 % of tree height: not a branch of its own, only twigs / chunks
+MAX_SIDE_BRANCHES = 30          # tuned · at most this many side branches are judged, the largest first
 ANGLE_SAMPLE_SHARE = 0.05       # tuned · a branch's direction is taken over its first 5 % of tree height
 CROSSING_STRAIGHT_DEG = 30      # tuned · 4 arms with two pairs this close to straight = two branches crossing
 CHILD_THICKER_RATIO = 1.3       # tuned · a "child" 1.3 × thicker than its parent is probably the wrong parent
@@ -85,7 +88,6 @@ MAX_FORK_SHARE = 0.015          # tuned · two forks closer than this (share of 
 CHUNK_SHORT_SHOOT = 0.10        # tuned · a shoot shorter than 10 % of tree height, with nothing growing from it
 CHUNK_MIN_SHOOTS = 4            # tuned · at least 4 such shoots within CROWDED_DISTANCE on one branch = a chunk
 MAX_CHUNKS_PER_BRANCH = 2       # agreed · at most this many cut points on one branch
-MAX_ASSESSED_BRANCHES = 60      # tuned · more branches than this (twigs not counted) = dense
 
 # ── Not too much in one year ──────────────────────────────────────────────────
 MAX_REMOVAL_SHARE = 1 / 3       # nebraska_p8_removal_limit_2

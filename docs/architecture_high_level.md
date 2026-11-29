@@ -338,10 +338,9 @@ Twigs are never cut one by one. A **chunk** is a spot where at least `CHUNK_MIN_
 
 | Chunk | Colour | Check at the tree |
 |---|---|---|
-| Points straight up | 🟡 | do the shoots grow straight up from a limb? |
-| Hangs down | 🟡 | do they hang and shade the branches below? |
+| Most shoots point straight up | 🟡 | do the shoots grow straight up? |
+| Most shoots hang down | 🟡 | do they hang and shade the branches below? |
 | Grows into the centre | 🟡 | do they point toward the middle? |
-| Sits in the crown centre | 🟡 | is it crowded or shaded? |
 | Anything else | 🟢 | — |
 
 ## Dead-wood tip

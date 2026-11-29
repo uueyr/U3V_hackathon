@@ -136,3 +136,14 @@ def test_long_branches_from_the_trunk_are_main_limbs():
     parts = measure.build_tree_parts(y_tree_mask(), Image.new("RGB", (800, 1000)))
     side = [b for b in parts.branches if b.role != "trunk" and b.angle_from_vertical > 30]
     assert len(side) == 2 and all(b.role == "scaffold" for b in side)
+
+
+def test_a_few_tiny_shoots_are_not_branches_of_their_own():
+    mask = y_tree_mask()
+    img = mask.image.copy()
+    d = ImageDraw.Draw(img)
+    d.line([(400, 300), (445, 275)], fill=255, width=4)                        # two tiny shoots: no chunk
+    d.line([(400, 400), (355, 375)], fill=255, width=4)
+    mask.mask = mask.area = np.array(img) > 0
+    parts = measure.build_tree_parts(mask, Image.new("RGB", (800, 1000)))
+    assert not [b for b in parts.branches if b.role in ("side", "twig") and b.length < 0.075]

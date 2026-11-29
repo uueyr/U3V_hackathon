@@ -14,22 +14,21 @@ STEPS IN THIS FILE
     2. _graph()             centre lines → nodes (forks, tips) and edges between them
     3. _root(), _prune()    trunk base; buds and spurs (shorter than TWIG_MAX_LENGTH) removed
     4. _connect()           from the trunk base: give every edge ONE parent (opens loops, crossings)
-    5. _chain()             edges → branches (a branch continues straight through a fork)
+    5. _find_branches()     edges → whole branches, level by level: trunk, main limbs, side branches
     6. _measure()           length, thickness, angle, fork angle, tilt correction, roles
-       _bushy_spots()       spots with many short shoots → chunks; every other branch keeps its line
-    7. _big_branches_only() extreme crown → only trunk, leader, main limbs; rest becomes chunks
+    7. _bushy_spots()       spots with many short shoots → chunks
     8. _per_branch()        at most MAX_CHUNKS_PER_BRANCH chunks on one branch
     9. _crown() _checks()   crown outline and width, clutter score, photo issues
 
-A line = one branch, traced along the mask from where it starts to where it ends.
+A line = one branch, traced along the mask from where it leaves its parent to its tip. At a fork it
+    goes on towards the most wood. Twigs smaller than MIN_BRANCH_LENGTH belong to their branch.
 A chunk = several short shoots sprouting at one spot, kept or cut together. Thickness does NOT decide.
 Crossing branches (a flat photo makes them look joined):
     a real branch carries on straight and gets thinner outwards, so a parent is chosen by the
     straightest, thickest way back to the trunk; where 4 arms form two straight pairs it is marked
     as a crossing and those branches get LOW_CONFIDENCE (→ 🟡 "look: do they touch?").
-Extreme crowns: more than MAX_ASSESSED_BRANCHES branches (twigs not counted) can't be judged one by
-    one: only trunk, leader and main limbs are kept, everything else becomes chunks (purple + blue),
-    issue "dense_crown" (a warning, not a retake: a dense tree stays dense).
+Dense crowns: only the MAX_SIDE_BRANCHES largest side branches are judged (all main limbs
+    always); issue "dense_crown" is a warning, not a retake.
 Chunks:  at most MAX_CHUNKS_PER_BRANCH cut points per branch; each remembers all its patches.
 Tilt:    "up" = the photo's vertical edge. A lower trunk leaning at most MAX_TILT_CORRECTION_DEG is
     phone tilt and is subtracted from every angle; more means the tree leans: no correction, lower
@@ -81,21 +80,21 @@ def build_tree_parts(mask: TreeMask, image: Image.Image) -> TreeParts:
     nodes, edges = _graph(skeleton, half_width)                                    # 2
 
     branches: list[Branch] = []
+    shoots: set[int] = set()
     if edges:
         root = _root(nodes, edges, mask.trunk_base, height_px)                     # 3
         edges = _prune(edges, root, P.TWIG_MAX_LENGTH * height_px)
         if edges:
             tree = _connect(nodes, edges, root)                                    # 4
-            chains = _chain(nodes, edges, tree, height_px)                         # 5
+            chains, dense = _find_branches(edges, tree, height_px)                 # 5
             branches = _measure(chains, edges, height_px)                          # 6
-    branches, bushy = _bushy_spots(branches, height_px)
-    chunks: list[Branch] = []
-    if sum(b.role != "twig" for b in branches) > P.MAX_ASSESSED_BRANCHES:
-        branches, chunks = _big_branches_only(branches, height_px)                 # 7
-        issues.append("dense_crown")
+            shoots = {i for i, chain in enumerate(chains) if chain["shoot"]}
+            if dense:
+                issues.append("dense_crown")
+    branches, bushy = _bushy_spots(branches, height_px, shoots)                    # 7
     if not any(b.role == "trunk" for b in branches):
         issues.append("no_trunk")
-    groups = _per_branch(chunks + _attach(bushy, branches), height_px)             # 8
+    groups = _per_branch(_attach(bushy, branches), height_px)                      # 8
     branches += [g.model_copy(update={"id": len(branches) + n}) for n, g in enumerate(groups)]
 
     crown = _crown(mask, branches, height_px, image.size)                          # 9
@@ -403,23 +402,33 @@ def _connect(nodes: dict, edges: list[Edge], root: int) -> dict:
     return tree
 
 
-# ── 5 · Edges → branches ─────────────────────────────────────────────────────
-def _chain(nodes: dict, edges: list[Edge], tree: dict, height_px: float) -> list[dict]:
-    """Join edges into branches: a branch continues straight on through a fork, the others start there.
+# ── 5 · Edges → whole branches, level by level ───────────────────────────────
+def _find_branches(edges: list[Edge], tree: dict, height_px: float) -> tuple[list[dict], bool]:
+    """Join edges into whole branches: each runs from where it leaves its parent to its tip.
 
-    Output:  list of {"edges": [...], "start": node, "parent": chain index or None, "trunk": bool,
-             "loop": bool, "crossing": bool}, parents before their children
-    Trunk:   starts at the root and ends at the first real fork: it continues only while one child
-             goes straight on and all others carry less than TRUNK_SIDE_SHOOT_SHARE of it (bumps,
-             bark loops, small side shoots).
+    Input:   edges, the tree from _connect(), tree height
+    Output:  (chains, dense). A chain = {"edges", "start" node, "parent" chain index or None, "trunk",
+             "leader", "crotch", "shoot", "loop", "crossing"}; parents always come before children.
+             dense = there were more side branches than MAX_SIDE_BRANCHES.
+    How:     at every fork a branch goes on towards the side that carries the most wood (the longest,
+             thickest way to a tip), less so the sharper the turn.
+             Level by level: trunk (up to the first real fork) → main limbs (from the trunk, the
+             leader, or one crotch) → side branches on them (the largest MAX_SIDE_BRANCHES).
+             Anything smaller is not a branch of its own: short ones are kept as "shoot" chains,
+             only to find chunks.
     """
     children: dict[int | None, list[int]] = {}
     for i, (parent, *_) in tree.items():
         children.setdefault(parent, []).append(i)
     if not children.get(None):
-        return []
-    first = max(children[None], key=lambda i: edges[i].half_width * edges[i].length)
-    trunk_hw = edges[first].half_width or 1.0
+        return [], False
+    order = list(children[None])
+    for i in order:                                     # grows while we walk it: parents first
+        order += children.get(i, [])
+    weight: dict[int, float] = {}                       # most wood (length × width) on one way to a tip
+    for i in reversed(order):
+        weight[i] = edges[i].length * max(edges[i].half_width, 0.5) \
+            + max((weight[k] for k in children.get(i, [])), default=0.0)
     reach = max(8.0, P.ANGLE_SAMPLE_SHARE * height_px)
 
     def turn(parent: int, child: int) -> float:
@@ -427,48 +436,88 @@ def _chain(nodes: dict, edges: list[Edge], tree: dict, height_px: float) -> list
         back = _direction(edges[parent], node, reach)
         return _between((-back[0], -back[1]), _direction(edges[child], node, reach))
 
-    def subtree(i: int) -> float:
-        """Total length of centre line from edge i outwards."""
-        total, todo = 0.0, [i]
-        while todo:
-            j = todo.pop()
-            total += edges[j].length
-            todo += children.get(j, [])
-        return total
+    def follow(start: int, is_trunk: bool = False) -> tuple[list[int], list[int], list[int]]:
+        """One whole branch from its first edge: (its edges, edges leaving it, arms of the trunk's fork)."""
+        path, offshoots, current = [], [], start
+        while current is not None:
+            path.append(current)
+            kids = children.get(current, [])
+            if is_trunk and len(kids) > 1:              # the trunk ends where it splits in earnest
+                most = max(weight[k] for k in kids)
+                if sum(weight[k] >= P.FORK_SHARE * most for k in kids) > 1:
+                    return path, offshoots, kids
+            best = max(kids, default=None,
+                       key=lambda k: weight[k] * max(P.TURN_MIN_WEIGHT, 1 - turn(current, k) / P.TURN_PENALTY_DEG))
+            offshoots += [k for k in kids if k != best]
+            current = best
+        return path, offshoots, []
 
-    def goes_on(current: int, is_trunk: bool) -> int | None:
-        kids = children.get(current, [])
-        if not kids:
-            return None
-        if len(kids) == 1:
-            return kids[0]
-        carried = {k: subtree(k) for k in kids}
-        biggest = max(carried.values()) or 1.0
-        best = min(kids, key=lambda k: turn(current, k) - 30 * edges[k].half_width / trunk_hw
-                   - 30 * carried[k] / biggest)
-        if is_trunk:
-            main = subtree(best)
-            minor = all(subtree(k) < P.TRUNK_SIDE_SHOOT_SHARE * main for k in kids if k != best)
-            return best if minor and turn(current, best) <= P.LEADER_MAX_DEG else None
-        return best if turn(current, best) <= 70 else None
+    def size(path: list[int]) -> float:
+        return sum(edges[i].length for i in path)
 
     chains: list[dict] = []
-    todo = [(first, None, True)] + [(i, 0, False) for i in children[None] if i != first]
-    while todo:
-        start_edge, parent_chain, is_trunk = todo.pop(0)
-        index = len(chains)
-        chain = {"edges": [], "start": tree[start_edge][1], "parent": parent_chain, "trunk": is_trunk,
-                 "loop": False, "crossing": False}
-        chains.append(chain)
-        current = start_edge
-        while current is not None:
-            chain["edges"].append(current)
-            chain["loop"] |= tree[current][2]
-            chain["crossing"] |= tree[current][3]
-            following = goes_on(current, is_trunk)
-            todo += [(k, index, False) for k in children.get(current, []) if k != following]
-            current = following
-    return chains
+
+    def add(path, parent, trunk=False, leader=False, crotch=False, shoot=False) -> int:
+        chains.append({"edges": path, "start": tree[path[0]][1], "parent": parent, "trunk": trunk,
+                       "leader": leader, "crotch": crotch, "shoot": shoot,
+                       "loop": any(tree[i][2] for i in path), "crossing": any(tree[i][3] for i in path)})
+        return len(chains) - 1
+
+    first = max(children[None], key=lambda i: weight[i])
+    trunk, low, top = follow(first, is_trunk=True)
+    add(trunk, None, trunk=True)
+
+    def rise(start: int) -> float:                      # degrees from straight up, over the first fifth
+        points: list = []
+        node = tree[start][1]
+        for i in follow(start)[0]:
+            points += edges[i].from_node(node)
+            node = edges[i].other(node)
+        return abs(_signed_angle(points[0], _point_along(points, 0.2 * height_px)))
+
+    upright = [k for k in top if size(follow(k)[0]) >= P.MIN_BRANCH_LENGTH * height_px and rise(k) <= P.LEADER_MAX_DEG]
+    leader = max(upright, key=lambda k: weight[k]) if upright else None
+
+    shoots: list[tuple] = []                            # (edges, parent): too small to be a branch
+    sides: list[tuple] = []                             # (first edge, parent)
+    limbs = [(k, 0, False) for k in top + low + [i for i in children[None] if i != first]]
+    while limbs:
+        start, parent, crotch = limbs.pop(0)
+        path, offshoots, _ = follow(start)
+        if size(path) < P.MIN_BRANCH_LENGTH * height_px:
+            shoots.append((path, parent))
+            continue
+        index = add(path, parent, leader=start == leader, crotch=crotch)
+        distance, walked, node = {}, 0.0, tree[start][1]            # how far along the branch each fork is
+        for i in path:
+            walked += edges[i].length
+            node = edges[i].other(node)
+            distance[node] = walked
+        for k in offshoots:
+            if start == leader:                         # what grows from the leader is a limb too
+                limbs.append((k, index, False))
+            elif distance.get(tree[k][1], math.inf) <= P.CROTCH_SHARE * height_px \
+                    and weight[k] >= P.FORK_SHARE * weight[start]:
+                limbs.append((k, index, True))          # several limbs out of one crotch
+            else:
+                sides.append((k, index))
+
+    candidates = []
+    for start, parent in sides:
+        path, offshoots, _ = follow(start)
+        if size(path) < P.MIN_BRANCH_LENGTH * height_px:
+            shoots.append((path, parent))
+            continue
+        wood = size(path) * float(np.median([edges[i].half_width for i in path]))
+        candidates.append((wood, parent, path, offshoots))
+    candidates.sort(key=lambda c: -c[0])
+    for _, parent, path, offshoots in candidates[: P.MAX_SIDE_BRANCHES]:
+        index = add(path, parent)
+        shoots += [(follow(k)[0], index) for k in offshoots]
+    for path, parent in shoots:
+        if size(path) < P.CHUNK_SHORT_SHOOT * height_px:
+            add(path, parent, shoot=True)
+    return chains, len(candidates) > P.MAX_SIDE_BRANCHES
 
 
 # ── 6 · Measure ──────────────────────────────────────────────────────────────
@@ -526,16 +575,6 @@ def _measure(chains: list[dict], edges: list[Edge], height_px: float) -> list[Br
     tilt = lean if abs(lean) <= P.MAX_TILT_CORRECTION_DEG else 0.0
     tree_confidence = 1.0 if abs(lean) <= P.MAX_TILT_CORRECTION_DEG else P.LEANING_CONFIDENCE
 
-    # leader: of the long branches growing from the trunk's top, the most upright one
-    upright = []
-    for i, (chain, m) in enumerate(zip(chains, raw)):
-        if chain["parent"] == 0 and m["length"] >= P.TWIG_MAX_LENGTH * height_px:
-            angle = abs(_wrap(_signed_angle(m["points"][0], _point_along(m["points"], m["length"] * 0.7)) - tilt))
-            if angle <= P.LEADER_MAX_DEG:
-                upright.append((angle, m["length"], i))
-    longest = max((length for _, length, _ in upright), default=0)
-    leader = min((u for u in upright if u[1] >= longest / 2), default=(0, 0, None))[2]
-
     branches: list[Branch] = []
     for i, (chain, m) in enumerate(zip(chains, raw)):
         points = m["points"]
@@ -562,9 +601,9 @@ def _measure(chains: list[dict], edges: list[Edge], height_px: float) -> list[Br
             role = "trunk"
         elif relative < P.TWIG_MAX_LENGTH:
             role = "twig"
-        elif i == leader:
+        elif chain["leader"]:
             role = "leader"
-        elif parent is not None and branches[parent].role in ("trunk", "leader") \
+        elif parent is not None and (chain["crotch"] or branches[parent].role in ("trunk", "leader")) \
                 and (thickness >= P.MAIN_LIMB_MIN_THICKNESS or relative >= P.MAIN_LIMB_MIN_LENGTH):
             role = "scaffold"
         else:
@@ -583,10 +622,12 @@ def _measure(chains: list[dict], edges: list[Edge], height_px: float) -> list[Br
 
 
 # ── Chunks: spots with many short shoots ─────────────────────────────────────
-def _bushy_spots(branches: list[Branch], height_px: float) -> tuple[list[Branch], list[tuple]]:
+def _bushy_spots(branches: list[Branch], height_px: float,
+                 too_small: set[int] = frozenset()) -> tuple[list[Branch], list[tuple]]:
     """Turn spots where many short shoots sprout into chunks. Every other branch keeps its line.
 
-    Input:   all measured branches, tree height
+    Input:   all measured branches, tree height, ids of those too small to be branches
+             (they only count towards a chunk and are dropped afterwards)
     Output:  (remaining branches with new ids, [(chunk part, parent's first point)])
     Short shoot: a side branch or twig shorter than CHUNK_SHORT_SHOOT of the tree height with
     nothing growing from it. CHUNK_MIN_SHOOTS or more of them on one branch, each within
@@ -613,7 +654,7 @@ def _bushy_spots(branches: list[Branch], height_px: float) -> tuple[list[Branch]
                 taken.update(s.id for s in cluster)
 
     total = sum(b.length * b.thickness for b in branches) or 1.0
-    kept = [b for b in branches if b.id not in taken]
+    kept = [b for b in branches if b.id not in taken and b.id not in too_small]
     new_id = {b.id: i for i, b in enumerate(kept)}
     chunks = []
     for parent_id, cluster in spots:
@@ -629,56 +670,6 @@ def _bushy_spots(branches: list[Branch], height_px: float) -> tuple[list[Branch]
         chunks.append((chunk, base))
     kept = [b.model_copy(update={"id": new_id[b.id], "parent_id": new_id.get(b.parent_id)}) for b in kept]
     return kept, chunks
-
-
-# ── 7 · Very dense crown: big branches only ──────────────────────────────────
-def _big_branches_only(branches: list[Branch], height_px: float) -> tuple[list[Branch], list[Branch]]:
-    """Extreme crown: keep only the trunk, leader and main limbs; the rest becomes chunks.
-
-    Input:   list of Branch (ids = positions; parents come before children), tree height
-    Output:  (kept branches, chunks as shoot_group parts)
-    Everything that is not kept is handled like thin growth: all that grows from one spot of a kept
-    branch is one chunk with one cut point at its start, its middle and its share of the crown
-    (share of length × thickness).
-    """
-    by_id = {b.id: b for b in branches}
-    keep = {b.id for b in branches if b.role in ("trunk", "leader", "scaffold")}
-    kept = [b for b in branches if b.id in keep]
-    new_id = {b.id: i for i, b in enumerate(kept)}
-    big = [b.model_copy(update={"id": new_id[b.id], "parent_id": new_id.get(b.parent_id)}) for b in kept]
-
-    root: dict[int, int] = {}                      # dropped branch → the first dropped one above it
-    members: dict[int, list[Branch]] = {}
-    for b in branches:
-        if b.id in keep:
-            continue
-        root[b.id] = root.get(b.parent_id, b.id)
-        members.setdefault(root[b.id], []).append(b)
-
-    total = sum(b.length * b.thickness for b in branches) or 1.0
-    spots: list[dict] = []
-    for first_id, group in members.items():
-        first = by_id[first_id]
-        base, parent = first.points[0], new_id.get(first.parent_id, 0)
-        points = [p for b in group for p in b.points]
-        share = sum(b.length * b.thickness for b in group) / total
-        near = next((s for s in spots if s["parent"] == parent and math.dist(s["base"], base) <= 3), None)   # same spot
-        if near:
-            near["points"] += points
-            near["share"] += share
-        else:
-            spots.append({"base": base, "parent": parent, "points": points, "share": share})
-
-    chunks = []
-    for spot in spots:
-        centre = (int(np.mean([x for x, _ in spot["points"]])), int(np.mean([y for _, y in spot["points"]])))
-        chunks.append(Branch(
-            id=0, role="shoot_group", parent_id=spot["parent"], points=[spot["base"], centre],
-            length=round(math.dist(spot["base"], centre) / height_px, 4),
-            thickness=round(P.MIN_BRANCH_THICKNESS / 2, 3),
-            angle_from_vertical=round(abs(_signed_angle(spot["base"], centre)), 1),
-            area_share=round(spot["share"], 4), tree_share=round(spot["share"], 4)))
-    return big, chunks
 
 
 def _per_branch(chunks: list[Branch], height_px: float) -> list[Branch]:

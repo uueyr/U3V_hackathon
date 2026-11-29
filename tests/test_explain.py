@@ -41,7 +41,7 @@ def test_every_kind_of_yellow_has_a_check_both_actions_and_sources():
              ("R5_narrow_fork", "narrow_fork", None), ("R1_water_sprout", "big_cut", None),
              ("R2_hanging", "too_much_this_year", None),
              ("SG_chunk", "unclear_in_photo", "group_up"), ("SG_chunk", "unclear_in_photo", "group_down"),
-             ("SG_chunk", "depth_unknown", "inward_group"), ("SG_chunk", "depth_unknown", "crowded_group")]
+             ("SG_chunk", "depth_unknown", "inward_group")]
     for rule, reason, key in cases:
         d = BranchDecision(branch_id=5, colour="yellow", rule_id=rule, cut_certainty=0.5, reason_short="x",
                            yellow_reasons=[reason], check_key=key, proposed_action="Keep it.")

@@ -6,22 +6,23 @@ Edit wording here only. {placeholders} are filled in by the code.
 COLOUR_LABEL = {"red": "Cut", "yellow": "Be careful", "green": "Keep"}
 COLOUR_ICON = {"red": "🔴", "yellow": "🟡", "green": "🟢"}
 
-# Yellow reasons: icon, short label, and the check-at-the-tree → action (never "ask an expert")
+# Yellow reasons: icon, short label, and the check-at-the-tree → action (never "ask an expert").
+# Written for someone who has never pruned: no angles, no "limb", "crotch" or "scaffold".
 YELLOW = {
     "unclear_in_photo": {
         "icon": "👁",
         "label": "Not sure from the photo",
-        "why": "We can't see this branch clearly in the photo.",
-        "check": "Find this branch on the tree. Does it grow straight up from a limb?",
-        "if_yes": "Cut it off where it starts.",
-        "if_no": "Keep it.",
+        "why": "We can't see this clearly in the photo, so check it yourself.",
+        "check": None,                 # per case: UNCLEAR_CHECKS
+        "if_yes": None,
+        "if_no": None,
         "topic": "water_sprouts",
     },
     "borderline": {
         "icon": "≈",
         "label": "Borderline",
-        "why": "It almost meets the rule: {detail}.",
-        "check": None,                 # the proposed action comes from rules.py (surroundings)
+        "why": "It only just fits the rule.",
+        "check": None,                 # per case: BORDERLINE_CHECKS
         "if_yes": None,
         "if_no": None,
         "topic": None,
@@ -29,25 +30,25 @@ YELLOW = {
     "depth_unknown": {
         "icon": "?",
         "label": "Photo can't show depth",
-        "why": "{detail}, but a photo can't show whether that is really so.",
-        "check": "Look at the tree: {check}",
-        "if_yes": "{if_yes}",
-        "if_no": "{if_no}",
+        "why": "A photo can't show what is in front and what is behind.",
+        "check": None,                 # per case: DEPTH_CHECKS
+        "if_yes": None,
+        "if_no": None,
         "topic": None,
     },
     "narrow_fork": {
         "icon": "⑂",
-        "label": "Narrow fork",
-        "why": "The fork where this branch starts is narrow and can split under a heavy crop.",
-        "check": "Look into the fork. Is bark wedged in the fork, or is there a crack?",
-        "if_yes": "Cut the thinner of the two limbs (see how to cut a big branch).",
-        "if_no": "Keep it: the wood has grown together and is strong.",
+        "label": "Tight V",
+        "why": "This branch may leave in a tight V, which can split when it is heavy with fruit.",
+        "check": "Look where this branch starts. Is it a tight V with a crack, or a deep crease where the bark folds inward?",
+        "if_yes": "Cut off the thinner of the two branches (if it is thick, use the three cuts below).",
+        "if_no": "Keep it. If it is a tight V and the branch still bends easily, wedge a short stick in to open it wider.",
         "topic": "narrow_crotch",
     },
     "too_much_this_year": {
         "icon": "⏳",
         "label": "Cut next year",
-        "why": "It would normally be cut, but cutting it too would remove more than one-third of the tree this year.",
+        "why": "Cutting this too would remove more than one third of the tree this year.",
         "check": None,
         "if_yes": None,
         "if_no": None,
@@ -56,39 +57,42 @@ YELLOW = {
     },
     "big_cut": {
         "icon": "⚠",
-        "label": "Big cut",
-        "why": "This is a large branch; removing it changes the whole tree.",
-        "check": "Cut it only if one of these is true: it rubs another main limb · it has dark, sunken or gummy dead patches · the tree has more than four or five main limbs and this one crowds the others · it grows into the centre.",
-        "if_yes": "Cut it with the big-branch method below.",
-        "if_no": "Keep it this year.",
+        "label": "Big branch",
+        "why": "This is a big branch, so check before cutting it.",
+        "check": None,                 # per case: BIG_CHECKS
+        "if_yes": None,
+        "if_no": None,
         "topic": "tree_shape",
     },
 }
 
+# One sentence saying what we saw, by rule or by kind of shoot bunch
+SEEN = {
+    "R1_water_sprout": "This shoot grows straight up from a bigger branch.",
+    "R2_hanging": "This branch hangs down.",
+    "R3_crossing": "This branch seems to cross another one.",
+    "R4_inward": "This branch seems to grow into the middle of the tree.",
+    "R5_narrow_fork": "",
+    "group_up": "Most shoots in this bunch grow straight up.",
+    "group_down": "Most shoots in this bunch hang down.",
+    "inward_group": "This bunch of thin shoots seems to grow into the middle of the tree.",
+}
+
 DEPTH_CHECKS = {
     "crossing": {
-        "detail": "It seems to cross branch {other}",
-        "check": "do the two branches touch or rub (worn bark)?",
-        "if_yes": "Cut this one, the thinner branch, at its base.",
+        "check": "Does it touch or rub the other branch? Look for scraped bark.",
+        "if_yes": "Cut off this one, the thinner of the two, where it starts.",
         "if_no": "Keep both.",
     },
     "inward": {
-        "detail": "It seems to grow into the centre of the tree",
-        "check": "standing under the tree, does it grow toward the middle?",
-        "if_yes": "Cut it where it starts.",
+        "check": "Stand under the tree. Does it point toward the middle?",
+        "if_yes": "Cut it off where it starts.",
         "if_no": "Keep it.",
     },
     "inward_group": {
-        "detail": "This group of thin shoots seems to grow into the centre of the tree",
-        "check": "standing under the tree, do these shoots point toward the middle?",
-        "if_yes": "Cut the whole group off where it grows from the branch (at the ✂ mark).",
-        "if_no": "Keep it: it carries fruit buds.",
-    },
-    "crowded_group": {
-        "detail": "This group of thin shoots seems to sit in a crowded part of the crown",
-        "check": "is it inside the crown, touching other shoots or shaded by branches right above it?",
-        "if_yes": "Cut the whole group off where it grows from the branch (at the ✂ mark), so light reaches the centre.",
-        "if_no": "Keep it: it has room and light, and carries fruit buds.",
+        "check": "Stand under the tree. Do these thin shoots point toward the middle?",
+        "if_yes": "Cut off the whole bunch where it starts (at the number on the photo).",
+        "if_no": "Keep them: fruit grows here.",
     },
 }
 
@@ -97,45 +101,55 @@ HOW_TO_CUT = ("Cut it just outside the raised ring where it starts (at the mark)
 
 # "Not sure from the photo": the question depends on what the branch seemed to do
 UNCLEAR_CHECKS = {
-    "R1_water_sprout": {"check": "Find this branch on the tree. Does it grow straight up from a limb?",
+    "R1_water_sprout": {"check": "Does it grow straight up from a bigger branch?",
                         "if_yes": "Cut it off where it starts.", "if_no": "Keep it."},
-    "R2_hanging": {"check": "Find this branch on the tree. Does it point down and shade or touch the branches below it?",
-                   "if_yes": "Cut it back to a side branch that grows upward, or off where it starts.",
+    "R2_hanging": {"check": "Does it rest on or shade the branches below it?",
+                   "if_yes": "Cut it back to a part that points up. If there is none, cut it off where it starts.",
                    "if_no": "Keep it."},
-    "group_up": {"check": "Find these shoots on the tree. Do they grow straight up from a limb?",
-                 "if_yes": "Cut the whole group off where it grows from the branch (at the mark).",
-                 "if_no": "Keep them: they carry fruit buds."},
-    "group_down": {"check": "Find these shoots on the tree. Do they hang down and shade the branches below?",
-                   "if_yes": "Cut the whole group off where it grows from the branch (at the mark).",
-                   "if_no": "Keep them: they carry fruit buds."},
+    "group_up": {"check": "Do these thin shoots grow straight up?",
+                 "if_yes": "Cut off the whole bunch where it starts (at the number on the photo).",
+                 "if_no": "Keep them: fruit grows here."},
+    "group_down": {"check": "Do these thin shoots hang down and shade the branches below?",
+                   "if_yes": "Cut off the whole bunch where it starts (at the number on the photo).",
+                   "if_no": "Keep them: fruit grows here."},
 }
 
 # "Borderline": the same test the proposed action is based on (room around the branch)
 BORDERLINE_CHECKS = {
-    "R1_water_sprout": {"check": "Look at the room around it. Is it touching or crowding other branches?",
+    "R1_water_sprout": {"check": "Is it touching or squeezed against other branches?",
                         "if_yes": "Cut it off where it starts.",
-                        "if_no": "Keep it: it can fill the gap as new fruiting wood."},
-    "R2_hanging": {"check": "Does it droop onto or shade the branches below it?",
-                   "if_yes": "Cut it back to a side branch that grows upward, or off where it starts.",
+                        "if_no": "Keep it: it has room to become a fruit branch."},
+    "R2_hanging": {"check": "Does it rest on or shade the branches below it?",
+                   "if_yes": "Cut it back to a part that points up. If there is none, cut it off where it starts.",
                    "if_no": "Keep it."},
 }
 
-# "Cut next year": nothing to do now, one check next season
-NEXT_YEAR_CHECK = {"check": "Next pruning season: is it still there and growing the same way?",
-                   "if_yes": "Cut it then, where it starts.", "if_no": "Keep it."}
+# Big branches: one question about the reason it was marked
+BIG_CHECKS = {
+    "R1_water_sprout": {"check": "Does it grow straight up and shade the middle of the tree?",
+                        "if_yes": "Cut it off where it starts, using the three cuts below.",
+                        "if_no": "Keep it this year."},
+    "R2_hanging": {"check": "Does it hang so low that it shades the branches under it?",
+                   "if_yes": "Shorten it: cut back to a side branch that points up.",
+                   "if_no": "Keep it."},
+}
+BIG_SOURCES = {"R1_water_sprout": ["opencenter_p3_water_sprouts"], "R2_hanging": []}
 
-# Guide passages (ids in data/knowledge.csv) that support each rule or chunk check: chosen by hand,
+# "Cut next year": nothing to do now, one check next season
+NEXT_YEAR_CHECK = {"check": "Next winter: is it still there and growing the same way?",
+                   "if_yes": "Cut it off then, where it starts.", "if_no": "Keep it."}
+
+# Guide passages (ids in data/knowledge.csv) that support each rule or bunch check: chosen by hand,
 # because "any passage with the same topic" also finds headings like "See page 2."
 RULE_SOURCES = {
     "R1_water_sprout": ["nebraska_p8_water_sprouts", "utah_p6_water_sprouts"],
     "R2_hanging": ["ohio_p20_downward_branches", "utah_p6_downward_branches"],
     "R3_crossing": ["nebraska_p7_crossing_branches", "utah_p6_crossing_branches"],
     "R4_inward": ["nebraska_p8_inward_growth", "pnw_p17_inward_growth"],
-    "R5_narrow_fork": ["ohio_p9_narrow_crotch", "utah_p18_narrow_crotch"],
+    "R5_narrow_fork": ["ohio_p9_narrow_crotch", "utah_p18_narrow_crotch", "nebraska_p6_narrow_crotch"],
     "group_up": ["nebraska_p8_water_sprouts", "pnw_p17_water_sprouts"],
     "group_down": ["ohio_p20_downward_branches", "utah_p13_water_sprouts"],
     "inward_group": ["utah_p6_inward_growth", "pnw_p10_general_principles"],
-    "crowded_group": ["pnw_p10_general_principles", "utah_p14_general_principles"],
 }
 CUT_SOURCES = ["pnw_p4_cut_technique"]
 NEXT_YEAR_SOURCES = ["nebraska_p8_removal_limit_2", "nebraska_p8_narrow_crotch"]
@@ -191,8 +205,8 @@ QUALITY_ISSUES = {
 WARNING_ISSUES = {
     "touches_edge": ("⚠️ The tree touches the edge of the photo, so we treat it as ending there. "
                      "Consider retaking the photo with the whole tree in it."),
-    "dense_crown": ("🌿 This crown is very dense, so we only assessed the trunk and main limbs. "
-                    "Thin it gradually, at most one third per year."),
+    "dense_crown": ("🌿 This crown is very dense, so we only assessed the main limbs and the largest "
+                    "side branches. Thin it gradually, at most one third per year."),
 }
 
 # Prompt for Qwen2.5-VL (tree_locator.py). {width} and {height} are filled in with the image size.

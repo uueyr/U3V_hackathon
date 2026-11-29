@@ -53,29 +53,27 @@ def _source(row: dict) -> Source:
 def _explain(d: BranchDecision, branch: Branch | None) -> Explanation:
     key = d.check_key or d.rule_id
     reason = d.yellow_reasons[0] if d.yellow_reasons else None      # None = red
-    why, how, action = d.reason_short + ".", None, {}
+    seen = texts.SEEN.get(key, "")
+    why, how, action = seen, None, {}
     ids = list(texts.RULE_SOURCES.get(key, []))
 
     if reason is None:
         how, ids = texts.HOW_TO_CUT, ids + texts.CUT_SOURCES
-    elif reason == "unclear_in_photo":
-        why = f"{d.reason_short}, but we can't see it clearly enough in the photo."
-        action = texts.UNCLEAR_CHECKS.get(key, texts.YELLOW[reason])
+    else:
+        why = f"{seen} {texts.YELLOW[reason]['why']}".strip()
+    if reason == "unclear_in_photo":                 # don't state what the check then asks
+        why, action = texts.YELLOW[reason]["why"], texts.UNCLEAR_CHECKS[key]
     elif reason == "borderline":
-        why = f"{d.reason_short}. Our suggestion: {d.proposed_action}"
+        why = f"{why} Our suggestion: {d.proposed_action}"
         action = texts.BORDERLINE_CHECKS[key]
     elif reason == "depth_unknown":
-        why = f"{d.reason_short}, but a photo can't show whether that is really so."
         action = texts.DEPTH_CHECKS[{"R3_crossing": "crossing", "R4_inward": "inward"}.get(key, key)]
     elif reason == "narrow_fork":
-        why = f"{d.reason_short}. {texts.YELLOW[reason]['why']}"
         action, how = texts.YELLOW[reason], " ".join(texts.BIG_BRANCH_METHOD)
     elif reason == "big_cut":
-        why = f"{d.reason_short}. {texts.YELLOW[reason]['why']}"
-        action, how = texts.YELLOW[reason], " ".join(texts.BIG_BRANCH_METHOD)
-        ids += texts.BIG_BRANCH_SOURCES
+        action, how = texts.BIG_CHECKS[key], " ".join(texts.BIG_BRANCH_METHOD)
+        ids += texts.BIG_SOURCES[key] + texts.BIG_BRANCH_SOURCES
     elif reason == "too_much_this_year":
-        why = f"{d.reason_short}. {texts.YELLOW[reason]['why']}"
         action, how = texts.NEXT_YEAR_CHECK, texts.YELLOW[reason]["action"]
         ids += texts.NEXT_YEAR_SOURCES
 
@@ -85,8 +83,7 @@ def _explain(d: BranchDecision, branch: Branch | None) -> Explanation:
 
     detail = None
     if branch is not None and branch.role != "shoot_group":
-        detail = f"{branch.angle_from_vertical:.0f}° from straight up"
         if branch.parent_id is not None:
-            detail += f", grows from branch {branch.parent_id}"
+            detail = f"Grows from branch {branch.parent_id}."
     return Explanation(branch_id=d.branch_id, why=why, how=how, check=action.get("check"),
                        if_yes=action.get("if_yes"), if_no=action.get("if_no"), detail=detail, sources=sources)

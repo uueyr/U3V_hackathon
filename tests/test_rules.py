@@ -108,9 +108,17 @@ def test_inward_shoot_group_is_yellow_depth_unknown():
     assert d.colour == "yellow" and "depth_unknown" in d.yellow_reasons
 
 
-def test_shoot_group_in_the_crown_centre_is_yellow_depth_unknown():
-    d = decide(group_parts())[23]
-    assert d.colour == "yellow" and "depth_unknown" in d.yellow_reasons
+def test_a_shoot_group_is_not_marked_just_for_sitting_in_the_middle():
+    assert decide(group_parts())[23].colour == "green"       # crowding is not measured, so no guess
+
+
+def test_a_group_counts_as_upright_only_if_most_of_its_shoots_are():
+    parts = group_parts()
+    group = next(b for b in parts.branches if b.id == 24)    # outward, outer crown
+    group.points = [(760, 440), (762, 380)]                  # the bunch's own arrow points up …
+    group.shoots = [[(760, 440), (800, 440)], [(760, 430), (800, 425)], [(760, 420), (761, 390)]]   # … most shoots don't
+    group.angle_from_vertical = 2.0
+    assert decide(parts)[24].colour == "green"
 
 
 def test_outward_shoot_group_on_the_outer_crown_is_kept():

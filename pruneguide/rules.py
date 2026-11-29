@@ -73,10 +73,10 @@ def _branch(b: Branch, by_id: dict, sure: float, parts: TreeParts, axis: float, 
 
     if parent and parent.role in ("scaffold", "leader") and b.role == "side" and not _at_end(b, parent) \
             and angle <= P.WATER_SPROUT_MAX_DEG + P.WATER_SPROUT_BAND_DEG:
-        rule, detail = "R1_water_sprout", f"grows {angle:.0f}° from straight up out of a limb"
+        rule, detail = "R1_water_sprout", "grows straight up from a bigger branch"
         margin = 1.0 if angle <= P.WATER_SPROUT_MAX_DEG - P.WATER_SPROUT_BAND_DEG else None
     elif angle >= P.HANGING_MIN_DEG - P.HANGING_BAND_DEG:
-        rule, detail = "R2_hanging", f"hangs down, {angle:.0f}° from straight up"
+        rule, detail = "R2_hanging", "hangs down"
         margin = 1.0 if angle >= P.HANGING_MIN_DEG + P.HANGING_BAND_DEG else None
 
     if rule:
@@ -101,23 +101,23 @@ def _branch(b: Branch, by_id: dict, sure: float, parts: TreeParts, axis: float, 
         return _yellow(b, "R4_inward", "depth_unknown", sure, "Seems to grow into the centre", parts)
     forms_the_frame = parent and (b.role == "scaffold" or parent.role in ("trunk", "leader"))
     if forms_the_frame and b.fork_angle is not None and b.fork_angle < P.NARROW_FORK_DEG:
-        return _yellow(b, "R5_narrow_fork", "narrow_fork", sure, f"Narrow fork, {b.fork_angle:.0f}°", parts)
+        return _yellow(b, "R5_narrow_fork", "narrow_fork", sure, "Narrow fork", parts)
     return _keep(b, "No rule applies")
 
 
 def _chunk(b: Branch, sure: float, parts: TreeParts, axis: float) -> BranchDecision:
     """A cluster of short shoots: at most 🟡 (safeguard 3), else keep: it carries fruit buds."""
     base, centre = b.points[0], b.points[-1]
-    if b.angle_from_vertical <= P.SHOOT_GROUP_UP_DEG:
+    lines = b.shoots or [b.points]                  # judged by where MOST of its shoots point
+    angles = [math.degrees(math.atan2(abs(s[-1][0] - s[0][0]), s[0][1] - s[-1][1])) for s in lines]
+    if 2 * sum(a <= P.SHOOT_GROUP_UP_DEG for a in angles) > len(angles):
         why, reason, key = "Shoots growing straight up", "unclear_in_photo", "group_up"
-    elif b.angle_from_vertical >= P.SHOOT_GROUP_DOWN_DEG:
+    elif 2 * sum(a >= P.SHOOT_GROUP_DOWN_DEG for a in angles) > len(angles):
         why, reason, key = "Shoots hanging down", "unclear_in_photo", "group_down"
     elif abs(base[0] - axis) - abs(centre[0] - axis) >= P.INWARD_BAND * parts.tree_height_px:
         why, reason, key = "Shoots growing into the centre", "depth_unknown", "inward_group"
-    elif abs(base[0] - axis) <= P.CENTRE_ZONE_SHARE * parts.crown.width * parts.tree_height_px:
-        why, reason, key = "Cluster in the crown centre", "depth_unknown", "crowded_group"
     else:
-        return _keep(b, "Cluster of short shoots with room: fruiting wood")
+        return _keep(b, "Cluster of short shoots: fruiting wood")
     decision = _yellow(b, "SG_chunk", reason, sure, why, parts)
     decision.check_key = key
     return decision
