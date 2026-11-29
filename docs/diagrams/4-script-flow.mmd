@@ -1,0 +1,22 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#244b36", "primaryTextColor": "#ffffff", "primaryBorderColor": "#8fc9a3", "lineColor": "#3d8b5f", "clusterBkg": "#12291d", "clusterBorder": "#3d8b5f", "titleColor": "#ffffff", "tertiaryColor": "#12291d"}}}%%
+flowchart LR
+    U([User]) --> PREP["photo_prep.py<br/>upright, resized"]
+    PREP --> AI["AI part flow<br/>tree mask"]
+    AI --> MEAS["measure.py<br/>mask → branches"]
+    MEAS --> CHK["photo_check.py<br/>good enough?"]
+    CHK --> RULES["rules.py<br/>cut · check · keep"]
+    RULES --> EXP["explain.py<br/>why · check · source"]
+    EXP --> REN["render.py<br/>plan picture"]
+    REN --> WEB["server.py<br/>your changes"]
+    WEB --> PDF["report.py<br/>PDF"]
+    U --> TIME["timing.py<br/>right season?"]
+    TIME --> WEB
+    PAR["parameters.py<br/>every number"] -.-> MEAS
+    PAR -.-> CHK
+    PAR -.-> RULES
+    TXT["texts.py<br/>knowledge.csv"] -.-> EXP
+    CAL["fruit_trees_types.csv"] -.-> TIME
+    classDef other fill:#12291d,stroke:#8fc9a3,stroke-dasharray:6 4,color:#ffffff
+    classDef setting fill:#e7f3ea,stroke:#3d8b5f,color:#12291d
+    class AI other
+    class PAR,TXT,CAL setting

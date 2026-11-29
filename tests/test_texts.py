@@ -5,8 +5,8 @@ import csv
 import typing
 from pathlib import Path
 
-from pruneguide import texts
-from pruneguide.models import YellowReason
+from backend import texts
+from backend.models import YellowReason
 
 KNOWLEDGE = Path(__file__).resolve().parent.parent / "data" / "knowledge.csv"
 

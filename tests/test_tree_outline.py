@@ -3,10 +3,9 @@ from __future__ import annotations
 
 import cv2
 import numpy as np
-from conftest import make_spot
 
-from pruneguide import parameters as P
-from pruneguide import tree_outline
+from backend import parameters as P
+from backend import tree_outline
 
 SKY, BARK = (135, 180, 235), (80, 60, 45)
 
@@ -51,8 +50,8 @@ def test_photo_issues():
     assert "touches_edge" in tree_outline._photo_issues(area, (50, 88), cleaned=True)
 
 
-def test_real_photo_gives_branches_inside_the_area(real_photo):
-    result = tree_outline.outline(real_photo, make_spot())
+def test_real_photo_gives_branches_inside_the_area(real_photo, real_spot):
+    result = tree_outline.outline(real_photo, real_spot)
     assert result.mask.shape == (real_photo.height, real_photo.width)
     assert result.cleaned and result.kept_share >= P.MIN_TREE_IN_AREA
     assert not (result.mask & ~result.area).any()                  # never outside SAM's area

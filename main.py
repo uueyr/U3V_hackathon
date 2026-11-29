@@ -1,13 +1,13 @@
-"""PruneGuide main pipeline: one straight sequence, one file per step, no file visited twice.
+"""PruneGuide pipeline: one straight sequence, one file per step, no file visited twice.
 
-    python main.py demo/photos/apple1.jpg --tree apple
-    python main.py demo/photos/apple1.jpg --tree apple --date 2026-02-15 --pdf
+    python main.py examples/picture1.png --tree apple
+    python main.py examples/picture1.png --tree apple --date 2026-02-15 --pdf
 
 Each step is a single direct call. Errors are not caught here: if a step fails, the traceback
-points straight at the file and line. Intermediate results are saved to logs/<timestamp>/.
-The Streamlit app (app.py) calls analyse_photo() and check_result() and handles errors itself.
+points straight at the file and line. From the command line the results are written to
+output/<date-time>/. The web app (server.py) calls analyse_photo() without writing anything.
 
-Steps (file):
+Steps (file in backend/):
      1 Season check          timing.py
      2 Prepare photo         photo_prep.py
      3 Locate tree (AI)      tree_locator.py   SegFormer + Qwen2.5-VL: which tree, trunk points, foliage
@@ -30,8 +30,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from pruneguide import (explain, leaf_check, measure, photo_check, photo_prep, render, report,
-                        rules, timing, tree_locator, tree_outline, verify)
+from backend import (explain, leaf_check, measure, photo_check, photo_prep, render, report,
+                        rules, timing, tree_locator, tree_outline)
 
 ROOT = Path(__file__).resolve().parent
 
@@ -56,7 +56,10 @@ def log(step: int, name: str, file: str, started: float, summary: str) -> None:
     print(f"  [{step:>2}] {name:<22} {file:<15} {time.perf_counter() - started:5.2f}s  {summary}")
 
 
-def save(run_dir: Path, name: str, data: Any) -> None:
+def save(run_dir: Path | None, name: str, data: Any) -> None:
+    """Write one intermediate result, if a folder was asked for."""
+    if run_dir is None:
+        return
     path = run_dir / name
     if hasattr(data, "save"):                       # PIL image
         data.save(path)
@@ -68,9 +71,13 @@ def save(run_dir: Path, name: str, data: Any) -> None:
 
 
 def analyse_photo(photo: Path | bytes, tree_type: str, today: date | None = None,
-                  make_pdf: bool = False) -> PlanResult:
-    r = PlanResult(run_dir=ROOT / "logs" / datetime.now().strftime("%Y%m%d-%H%M%S"))
-    r.run_dir.mkdir(parents=True, exist_ok=True)
+                  make_pdf: bool = False, out_dir: Path | None = None) -> PlanResult:
+    """The whole pipeline for one photo. out_dir: where to write the results; None = write nothing."""
+    if make_pdf and out_dir is None:
+        raise ValueError("a PDF needs a folder: pass out_dir")
+    r = PlanResult(run_dir=out_dir)
+    if out_dir is not None:
+        out_dir.mkdir(parents=True, exist_ok=True)
     today = today or date.today()
     print(f"\nPruneGuide · {tree_type} · {today.isoformat()}")
 
@@ -147,24 +154,18 @@ def finish(r: PlanResult, status: str) -> PlanResult:
     print(f"\nResult: {status}")
     for message in r.messages:
         print(f"  • {message}")
-    print(f"Files: {r.run_dir.relative_to(ROOT)}/")
+    if r.run_dir is not None:
+        print(f"Files: {r.run_dir}/")
     return r
-
-
-def check_result(before: PlanResult, after_photo: Path | bytes) -> Any:
-    """Result Checker: the 'after' photo goes through steps 2, 3, 5, 6 once each, then verify.py."""
-    image, _ = photo_prep.prepare(after_photo)
-    after_spot = tree_locator.locate(image)
-    after_mask = tree_outline.outline(image, after_spot)
-    after_parts = measure.build_tree_parts(after_mask, image)
-    return verify.compare(before.tree_parts, before.decisions, after_parts)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run the PruneGuide pipeline on one photo, step by step.")
     parser.add_argument("photo", type=Path)
-    parser.add_argument("--tree", required=True, help="tree type from data/fruit_trees_types.csv, e.g. apple")
+    parser.add_argument("--tree", required=True, help="tree type from data/fruit_trees_types.csv, e.g. apple, or: unspecified")
     parser.add_argument("--date", type=date.fromisoformat, help="pretend today is YYYY-MM-DD")
     parser.add_argument("--pdf", action="store_true", help="also build the PDF plan")
+    parser.add_argument("--out", type=Path, help="folder for the results (default: output/<date-time>)")
     args = parser.parse_args()
-    analyse_photo(args.photo, args.tree, today=args.date, make_pdf=args.pdf)
+    out = args.out or ROOT / "output" / datetime.now().strftime("%Y%m%d-%H%M%S")
+    analyse_photo(args.photo, args.tree, today=args.date, make_pdf=args.pdf, out_dir=out)

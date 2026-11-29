@@ -1,26 +1,34 @@
-# Core (installed)
-pydantic==2.14.4
-pillow==13.0.0
-pillow-heif==1.9.0             # iPhone .heic photos
-numpy==2.5.5
-pytest==9.2.0
+# PruneGuide: the exact versions we built and tested with.
+# Python 3.13 (3.13.6) · macOS on Apple Silicon (M1, 8 GB). Install with:  pip install -r requirements.txt
+#
+# Not installed by pip (see README, "Install"):
+#   Ollama 0.40.19 with the models  qwen2.5vl:3b · qwen2.5:3b · nomic-embed-text
+#   SegFormer-B2 and SAM 2.1 small download themselves from Hugging Face on the first run
 
-# Tree detection and branch measuring (tree_locator.py, tree_outline.py, measure.py)
-torch==2.15.0
-torchvision==0.29.2
-transformers==5.24.1
+# ── Finding the tree (backend/tree_locator.py, tree_outline.py) ──
+torch==2.15.0                    # runs SegFormer and SAM 2
+torchvision==0.29.2              # image processing used by transformers
+transformers==5.24.1             # SegFormer and SAM 2 models
+huggingface_hub==2.5.0           # downloads them
+tokenizers==0.23.3
+safetensors==0.8.0
 opencv-python-headless==5.1.0.95
+
+# ── Images, measuring, data (backend/) ──
+numpy==2.5.5
 scipy==1.18.1
-scikit-image==0.26.0
+scikit-image==0.26.0             # centre lines of the branches (measure.py)
+pillow==13.0.0
+pillow-heif==1.9.0               # iPhone .heic photos
+pydantic==2.14.4
 
-# Knowledge-base pipeline (scripts/knowledge_base)
-pypdf==7.2.0
-cryptography==50.0.2
-
-# Web app (server.py)
+# ── Web app (server.py) ──
 fastapi==0.165.0
 uvicorn==0.55.0
-python-multipart==0.0.34
+python-multipart==0.0.34         # photo uploads
+fpdf2==2.9.0                     # the PDF (backend/report.py)
 
-# To add (and pin) when the matching module is built:
-# fpdf2                                      → report.py
+# ── Tests ──
+pytest==9.2.0
+httpx==0.29.0                    # calls the web app in tests
+pypdf==7.2.0                     # reads the PDFs the tests create

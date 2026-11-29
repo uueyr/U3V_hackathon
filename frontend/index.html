@@ -19,7 +19,6 @@
       <ol class="steps" aria-label="Pruning progress" role="list">
         <li id="step-upload" aria-current="step"><span aria-hidden="true">1</span>Upload photo</li>
         <li id="step-review"><span aria-hidden="true">2</span>Review branches</li>
-        <li><span aria-hidden="true">3</span>Verify pruning (planned)</li>
       </ol>
       <h1>Upload a tree photo</h1>
       <p class="intro">Select the tree type, then add a clear photo of the whole tree without leaves.</p>
@@ -38,6 +37,7 @@
                 <option value="pear">Pear</option>
                 <option value="plum">Plum</option>
                 <option value="quince">Quince</option>
+                <option value="unspecified">Not sure / other (no cutting dates)</option>
               </select>
             </label>
           </div>
@@ -54,11 +54,12 @@
             <div class="upload-actions">
               <button class="button button-secondary" id="choose" type="button" aria-describedby="photo-tip">Choose photo</button>
               <button class="button" id="analyse" type="button" disabled>Make my plan</button>
+              <button class="button button-secondary" id="examples-toggle" type="button" aria-expanded="false" aria-controls="examples" hidden>Examples</button>
               <button class="button button-secondary" id="remove" type="button" hidden>Remove photo</button>
             </div>
           </div>
+          <div id="examples" class="examples" hidden></div>
           <p id="status" class="status" role="status"></p>
-          <p class="note">Your photo is analysed on this computer and not sent anywhere.</p>
           <div class="photo-tips" id="photo-tip">
             <h3>Photo tips</h3>
             <ul id="tips">
@@ -76,6 +77,7 @@
             <span><i class="swatch prune" aria-hidden="true"></i>Cut</span>
             <span><i class="swatch caution" aria-hidden="true"></i>Be careful</span>
             <span><i class="swatch keep" aria-hidden="true"></i>Keep</span>
+            <span><i class="swatch unchecked" aria-hidden="true"></i>No colour: not checked</span>
           </p>
           <p id="empty" class="panel-description">Choose a photo and press “Make my plan”. It can take up to a minute.</p>
           <div id="messages"></div>
@@ -86,11 +88,16 @@
           </div>
           <p id="view-note" class="sources" hidden>Pink = what the AI recognised as your tree. Only pink parts can be judged.</p>
           <figure id="plan" hidden>
-            <a id="plan-link" target="_blank" rel="noopener"><img id="plan-image" alt="Your tree"></a>
+            <div class="picture" id="picture">
+              <a id="plan-link" target="_blank" rel="noopener"><img id="plan-image" alt="Your tree"></a>
+              <div id="height-line" class="height-line" role="slider" tabindex="0" aria-label="Height limit" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" hidden><span>⇕ drag: your height limit</span></div>
+            </div>
           </figure>
-          <p id="summary" class="summary"></p>
+          <button type="button" class="button button-secondary" id="height-toggle" hidden>Set a height limit</button>
           <p id="thin-note" class="banner" hidden></p>
+          <p id="checklist-hint" class="panel-description" hidden>Tick a box once you have cut that branch.</p>
           <ul id="branches" class="branches"></ul>
+          <button type="button" class="button" id="export" hidden>Download PDF</button>
           <div id="always" hidden>
             <p id="dead-wood"></p>
           </div>

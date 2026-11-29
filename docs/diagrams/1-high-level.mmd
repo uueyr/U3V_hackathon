@@ -1,0 +1,17 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#244b36", "primaryTextColor": "#ffffff", "primaryBorderColor": "#8fc9a3", "lineColor": "#3d8b5f", "clusterBkg": "#12291d", "clusterBorder": "#3d8b5f", "titleColor": "#ffffff", "tertiaryColor": "#12291d"}}}%%
+flowchart LR
+    U([User]) --> P["Takes a photo of<br/>the bare tree"]
+    subgraph AI ["1 · AI part: sees the tree"]
+        A1["Finds your tree"] --> A2["Outlines its trunk<br/>and branches"]
+    end
+    subgraph SCRIPT ["2 · Script part: decides"]
+        S1["Measures every<br/>branch"] --> S2["Applies the<br/>pruning rules"] --> S3["Plan on the photo<br/>🔴 cut · 🟡 check · 🟢 keep"]
+    end
+    subgraph VERIFY ["3 · Verification: you do the job"]
+        V1["You cut and tick<br/>each cut branch"] --> V2["Any question?<br/>Ask the LLM"] --> V3["Job done"]
+    end
+    P --> A1
+    A2 --> S1
+    S3 --> V1
+    G[(University<br/>pruning guides)] -.-> S2
+    G -.-> V2

@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from pruneguide import parameters as P
-from pruneguide import tree_locator
+from backend import parameters as P
+from backend import tree_locator
 
 
 def tree_shape(h=400, w=300, trunk_x=150, bottom=380):

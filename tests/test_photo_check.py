@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from conftest import make_tree_parts, sample_branches
 
-from pruneguide import parameters as P
-from pruneguide import photo_check
+from backend import parameters as P
+from backend import photo_check
 
 
 def test_clean_photo_goes_ahead():

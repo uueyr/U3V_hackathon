@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 from conftest import make_tree_parts
 
-from pruneguide import ask, explain, texts
-from pruneguide.models import BranchDecision
+from backend import ask, explain, texts
+from backend.models import BranchDecision
 
 RED = BranchDecision(branch_id=5, colour="red", rule_id="R1_water_sprout", cut_certainty=0.9, reason_short="x")
 KEPT = BranchDecision(branch_id=10, colour="green", rule_id="NONE", cut_certainty=0.05, reason_short="x")
@@ -90,3 +90,12 @@ def test_when_for_other_branches_gives_this_trees_months(apple_winter):
     a = ask.ask("When can I cut it?", hanging, None, apple_winter)
     assert "January–March" in a.text and texts.ASK_WHEN_GOOD in a.text
     assert ask.ask("When?  Which month?", KEPT).text == texts.ASK_WHEN_KEEP
+
+
+def test_when_without_a_tree_type_says_why_there_are_no_months():
+    from datetime import date
+
+    from backend import timing
+    hanging = BranchDecision(branch_id=5, colour="red", rule_id="R2_hanging", cut_certainty=0.9, reason_short="x")
+    a = ask.ask("When can I cut it?", hanging, None, timing.check("unspecified", date(2026, 2, 15)))
+    assert a.text == texts.ASK_WHEN_NO_TREE

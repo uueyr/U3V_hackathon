@@ -1,0 +1,15 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#244b36", "primaryTextColor": "#ffffff", "primaryBorderColor": "#8fc9a3", "lineColor": "#3d8b5f", "clusterBkg": "#12291d", "clusterBorder": "#3d8b5f", "titleColor": "#ffffff", "tertiaryColor": "#12291d"}}}%%
+flowchart LR
+    U([User]) --> IN["Photo"]
+    IN --> SF["SegFormer-B2<br/>finds tree-like pixels"]
+    IN --> QV["Qwen2.5-VL 3B<br/>says which tree<br/>is yours"]
+    SF --> PT[/"3 points on<br/>your trunk"/]
+    QV --> PT
+    PT --> SAM["SAM 2.1 small<br/>outlines your tree"]
+    SAM --> MASK[/"Tree mask<br/>trunk and branches"/]
+    MASK --> SCRIPT["Script part flow<br/>measures and decides"]
+    SCRIPT --> PLAN["Plan on the photo<br/>cut · check · keep"]
+    classDef model fill:#2f7a4f,stroke:#c7f0d4,stroke-width:3px,color:#ffffff
+    classDef script fill:#12291d,stroke:#8fc9a3,stroke-dasharray:6 4,color:#ffffff
+    class SF,QV,SAM model
+    class SCRIPT script

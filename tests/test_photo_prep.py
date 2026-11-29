@@ -5,8 +5,8 @@ import pillow_heif
 import pytest
 from PIL import Image
 
-from pruneguide import parameters as P
-from pruneguide.photo_prep import PhotoError, prepare
+from backend import parameters as P
+from backend.photo_prep import PhotoError, prepare
 
 
 def save_phone_jpeg(path, size=(4032, 3024)):

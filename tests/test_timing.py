@@ -5,7 +5,7 @@ from datetime import date
 
 import pytest
 
-from pruneguide import timing
+from backend import timing
 
 
 def test_every_tree_type_has_a_pruning_window():
@@ -43,3 +43,8 @@ def test_unknown_tree_type_lists_the_known_ones():
 @pytest.mark.parametrize("month, season", [(1, "winter"), (4, "spring"), (7, "summer"), (10, "autumn"), (12, "winter")])
 def test_season_from_month(month, season):
     assert timing.season_of(date(2026, month, 1)) == season
+
+
+def test_an_unspecified_tree_has_no_dates_and_no_warning():
+    result = timing.check("unspecified", date(2026, 11, 28))
+    assert result.windows == [] and result.warning is None

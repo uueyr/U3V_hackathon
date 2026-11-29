@@ -1,8 +1,8 @@
-"""Shared test helpers: test photos, a hand-made tree (TreeParts) and the 'not built yet' marker.
+"""Shared test helpers: a real example photo and a hand-made tree (TreeParts).
 
 The sample tree is drawn in pixel coordinates on a 1000×1200 image; tree height = 1000 px,
 so a branch of 180 px has length 0.18. Relative values are computed from the points, exactly
-the way measure.py will have to.
+the way measure.py does.
 """
 from __future__ import annotations
 
@@ -12,12 +12,8 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageDraw
 
-from pruneguide.models import Branch, Crown, SeasonResult, TreeParts
-from pruneguide import timing
-
-# Marker for tests of steps that are not built yet. They are expected to fail with
-# NotImplementedError now and pass by themselves once the step is built.
-not_built = pytest.mark.xfail(raises=NotImplementedError, strict=False, reason="step not built yet")
+from backend.models import Branch, Crown, SeasonResult, TreeParts
+from backend import timing
 
 IMAGE_SIZE = (1000, 1200)
 TREE_HEIGHT_PX = 1000
@@ -25,21 +21,39 @@ TRUNK_WIDTH_PX = 40
 
 
 # ── Test photos ──────────────────────────────────────────────────────────────
-REAL_PHOTO = Path(__file__).resolve().parents[1] / "demo" / "trees" / "test2_young_peach.jpg"   # bare tree, sky behind
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+
+
+def example_photo() -> Path:
+    """The first example photo (a real-looking bare tree); the test is skipped if there is none."""
+    found = sorted(p for p in EXAMPLES.glob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp", ".heic"))
+    if not found:
+        pytest.skip("no photo in examples/: the AI steps need a real tree, they don't see drawings as trees")
+    return found[0]
 
 
 @pytest.fixture(scope="session")
 def real_photo() -> Image.Image:
-    """A real bare young peach (the AI steps need a real tree; they don't see drawings as trees)."""
-    from pruneguide import photo_prep
-    return photo_prep.prepare(REAL_PHOTO)[0]
+    from backend import photo_prep
+    return photo_prep.prepare(example_photo())[0]
+
+
+@pytest.fixture(scope="session")
+def real_spot(real_photo):
+    """Where the tree is on the real photo, found by SegFormer alone (no Ollama needed)."""
+    from backend import tree_locator
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(tree_locator, "_ask_vlm", lambda image: (None, None, 0.0))
+        return tree_locator.locate(real_photo)
 
 
 def make_spot(foliage="bare", tree_found=True, points=((240, 590), (238, 556), (236, 525))):
     """A TreeSpot as tree_locator.py would return it."""
-    from pruneguide.models import TreeSpot
+    from backend.models import TreeSpot
     return TreeSpot(tree_found=tree_found, trunk_points=list(points) if tree_found else [], shape=None,
                     foliage=foliage, method="test")
+
+
 @pytest.fixture
 def photo_dir(tmp_path: Path) -> Path:
     return tmp_path

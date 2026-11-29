@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from conftest import UP, make_branch, make_tree_parts, sample_branches
 
-from pruneguide import parameters as P
-from pruneguide import rules
+from backend import parameters as P
+from backend import rules
 
 
 def decide(parts, factor=1.0):
@@ -195,3 +195,14 @@ def test_a_side_branch_carrying_its_limb_on_is_kept():
     parts = make_tree_parts(sample_branches() + [make_branch(70, "side", 2, (300, 466), (170, 350), 5, (-250, -230))])
     d = decide(parts)[70]
     assert d.colour == "green" and d.reason_short == "A thick branch carrying on"
+
+
+def test_a_height_limit_marks_only_what_reaches_above_it_and_never_the_trunk(tree_parts):
+    decisions = rules.colour_branches(tree_parts)
+    before = {d.branch_id: d.colour for d in decisions}
+    rules.limit_height(decisions, tree_parts, 300)                # leader reaches y = 200
+    after = {d.branch_id: d for d in decisions}
+    assert after[1].rule_id == "R8_too_tall" and after[1].colour == "yellow" and after[1].cut_point_px[1] == 300
+    assert after[0].colour == "green" and after[10].colour == before[10]      # trunk and a low branch unchanged
+    rules.limit_height(decisions, tree_parts, 1100)               # a line inside the trunk is lifted above it
+    assert {d.branch_id: d for d in decisions}[0].colour == "green"

@@ -1,0 +1,24 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#244b36", "primaryTextColor": "#ffffff", "primaryBorderColor": "#8fc9a3", "lineColor": "#3d8b5f", "clusterBkg": "#12291d", "clusterBorder": "#3d8b5f", "titleColor": "#ffffff", "tertiaryColor": "#12291d"}}}%%
+flowchart LR
+    U([User]) --> TP[/"One branch<br/>from TreeParts"/]
+    TP --> A["Trunk, leader or twig<br/>🟢"]
+    A --> B["Carries a thick<br/>branch on<br/>🟢"]
+    B --> C["Competes with the leader<br/>apple · pear · quince<br/>🔴"]
+    C --> D["Straight up, or hanging<br/>🔴 · 🟡 if big or unsure<br/>🟢 if only barely"]
+    D --> E["Crosses another,<br/>or grows inward<br/>🟡"]
+    E --> F["Tight V<br/>🟡"]
+    F --> G["Nothing fits<br/>🟢"]
+    G --> LIM["Safety limits<br/>on all red ones"]
+    LIM --> OUT[/"Final colours<br/>with rule and reason"/]
+    TP --> BU["A bunch of shoots<br/>🟡 if they clearly agree<br/>up, down or inward<br/>else 🟢"]
+    BU --> LIM
+    P2["last 30% of the limb<br/>within 30° of its direction"] -.-> B
+    P3["within 30° of upright<br/>thinner than 40% of trunk"] -.-> C
+    P4["up: within 20° ± 3<br/>hanging: from 110° ± 10<br/>big: 40% thick or 20% long"] -.-> D
+    P5["inward: tip 10% of tree<br/>height nearer the trunk"] -.-> E
+    P6["fork under 45°"] -.-> F
+    P7["4+ shoots and 2 of 3 agree"] -.-> BU
+    P8["at most 5 red<br/>one third of the wood<br/>3 large cuts"] -.-> LIM
+    classDef other fill:#12291d,stroke:#8fc9a3,stroke-dasharray:6 4,color:#ffffff
+    classDef setting fill:#e7f3ea,stroke:#3d8b5f,color:#12291d
+    class P2,P3,P4,P5,P6,P7,P8 setting

@@ -5,8 +5,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw
 
-from pruneguide import measure
-from pruneguide.models import ShootGroup, TreeMask
+from backend import measure
+from backend.models import ShootGroup, TreeMask
 
 
 def y_tree_mask(tilt_deg: float = 0) -> TreeMask:
@@ -94,7 +94,7 @@ def test_crossing_branches_get_lower_confidence_and_one_parent_each():
 def test_at_most_two_cut_points_per_branch_and_no_patch_is_lost():
     from conftest import make_group
 
-    from pruneguide import parameters as P
+    from backend import parameters as P
     chunks = [make_group(i, 1, (100 + 10 * i, 500), (100 + 10 * i, 450), area_share=0.01) for i in range(9)]
     chunks += [make_group(20, 2, (600, 500), (650, 450), area_share=0.01)]
     out = measure._per_branch(chunks, height_px=1000)
@@ -123,11 +123,9 @@ def test_every_line_stays_on_the_mask_drawn_tree():
     assert off_mask_share(mask.mask, parts) < 0.01
 
 
-def test_every_line_stays_on_the_mask_real_tree(real_photo):
-    from conftest import make_spot
-
-    from pruneguide import tree_outline
-    mask = tree_outline.outline(real_photo, make_spot())
+def test_every_line_stays_on_the_mask_real_tree(real_photo, real_spot):
+    from backend import tree_outline
+    mask = tree_outline.outline(real_photo, real_spot)
     parts = measure.build_tree_parts(mask, real_photo)
     assert parts.branches and off_mask_share(mask.mask, parts) < 0.01
 

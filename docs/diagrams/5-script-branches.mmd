@@ -1,0 +1,19 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#244b36", "primaryTextColor": "#ffffff", "primaryBorderColor": "#8fc9a3", "lineColor": "#3d8b5f", "clusterBkg": "#12291d", "clusterBorder": "#3d8b5f", "titleColor": "#ffffff", "tertiaryColor": "#12291d"}}}%%
+flowchart LR
+    U([User]) --> AI["AI part flow<br/>tree mask"]
+    AI --> SK["Thin the wood to<br/>centre lines, note<br/>the width everywhere"]
+    SK --> GR["Find forks and tips,<br/>drop tiny stubs"]
+    GR --> PA["From the trunk base,<br/>give every piece<br/>one parent"]
+    PA --> BR["Join into whole branches:<br/>trunk → main limbs → sides"]
+    BR --> ME["Measure and name each:<br/>length · thickness · angle<br/>trunk · leader · limb · side"]
+    ME --> CH["Many short shoots<br/>in one spot<br/>→ one bunch"]
+    CH --> TP[/"TreeParts"/]
+    S1["stub: shorter than<br/>5% of tree height"] -.-> GR
+    S2["crossing or loop:<br/>confidence 60%"] -.-> PA
+    S3["real fork: 35% of the wood<br/>branch: 8% of tree height<br/>at most 30 side branches"] -.-> BR
+    S4["main limb: 40% of trunk thickness<br/>or 20% of tree height<br/>leader: within 30° of upright"] -.-> ME
+    S5["4+ shoots under 10%<br/>of tree height<br/>2 bunches per branch"] -.-> CH
+    classDef other fill:#12291d,stroke:#8fc9a3,stroke-dasharray:6 4,color:#ffffff
+    classDef setting fill:#e7f3ea,stroke:#3d8b5f,color:#12291d
+    class AI other
+    class S1,S2,S3,S4,S5 setting

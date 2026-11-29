@@ -1,12 +1,12 @@
 """parameters.py: every number in one place, relative values only."""
 from __future__ import annotations
 
-from pruneguide import parameters as P
+from backend import parameters as P
 
 SHARES = ["CLUTTER_CLEAN", "CLUTTER_MAX", "MIN_TREE_SHARE",
           "MAX_TREE_SHARE", "EDGE_MARGIN", "INWARD_MIN_SHARE", "MAIN_LIMB_MIN_THICKNESS", "TWIG_MAX_LENGTH",
           "MAX_REMOVAL_SHARE", "RED_FROM", "YELLOW_FROM", "INWARD_BAND", "CROWDED_DISTANCE",
-          "FREE_SPACE_DISTANCE", "TOUCH_DISTANCE", "SHADE_DISTANCE", "THIN_RATIO", "CUT_OFFSET_SHARE",
+          "CUT_OFFSET_SHARE",
           "MAX_DETACHED_SHARE", "PARTLY_LEAFY_CONFIDENCE", "CLUTTERED_CONFIDENCE", "UNCHECKED_CONFIDENCE",
           "TRUNK_POINTS_SPAN", "TRUNK_BASE_MIN_Y", "GAP_SKIP_BOTTOM", "GAP_RING_SHARE", "MIN_TREE_IN_AREA",
           "CLOSE_GAPS_SHARE", "MIN_TREE_PART_SHARE",
@@ -22,7 +22,6 @@ def test_lower_limits_are_below_upper_limits():
     assert P.CLUTTER_CLEAN < P.CLUTTER_MAX
     assert P.YELLOW_FROM < P.RED_FROM
     assert P.MIN_TREE_SHARE < P.MAX_TREE_SHARE
-    assert P.CROWDED_DISTANCE < P.FREE_SPACE_DISTANCE
     assert P.MIN_PHOTO_SIDE < P.MAX_PHOTO_SIDE
 
 

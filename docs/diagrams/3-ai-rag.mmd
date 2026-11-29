@@ -1,0 +1,14 @@
+%%{init: {"theme": "base", "themeVariables": {"primaryColor": "#244b36", "primaryTextColor": "#ffffff", "primaryBorderColor": "#8fc9a3", "lineColor": "#3d8b5f", "clusterBkg": "#12291d", "clusterBorder": "#3d8b5f", "titleColor": "#ffffff", "tertiaryColor": "#12291d"}}}%%
+flowchart LR
+    U([User]) --> Q["Question about<br/>one branch"]
+    Q --> EMB["nomic-embed-text<br/>turns the question<br/>into numbers"]
+    EMB --> SEARCH["Search<br/>closest guide<br/>passages"]
+    KB[(81 guide passages<br/>already turned<br/>into numbers)] -.-> SEARCH
+    SEARCH --> PROMPT[/"Prompt<br/>facts · passages · question"/]
+    SCRIPT["Script part flow<br/>decision and rule<br/>for this branch"] --> PROMPT
+    PROMPT --> LLM["qwen2.5:3b<br/>writes the answer"]
+    LLM --> ANS["Answer with<br/>rule and sources"]
+    classDef model fill:#2f7a4f,stroke:#c7f0d4,stroke-width:3px,color:#ffffff
+    classDef script fill:#12291d,stroke:#8fc9a3,stroke-dasharray:6 4,color:#ffffff
+    class EMB,LLM model
+    class SCRIPT script

@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from conftest import make_spot
 
-from pruneguide import leaf_check
-from pruneguide import parameters as P
+from backend import leaf_check
+from backend import parameters as P
 
 
 def test_bare_tree_goes_ahead(apple_winter):
@@ -37,3 +37,11 @@ def test_not_checked_goes_ahead_less_certain(apple_winter):
 def test_no_tree_stops(apple_winter):
     verdict = leaf_check.check(make_spot(tree_found=False), apple_winter)
     assert verdict.stop and verdict.status == "no_tree"
+
+
+def test_a_leafy_tree_of_unspecified_type_gets_no_months():
+    from datetime import date
+
+    from backend import timing
+    verdict = leaf_check.check(make_spot("leafy"), timing.check("unspecified", date(2026, 2, 15)))
+    assert verdict.stop and "Best time" not in verdict.message

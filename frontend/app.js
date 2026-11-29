@@ -16,6 +16,8 @@ let chosenFile;
 let previewUrl;
 let runId;
 let pictures = {}; // plan, mask and plain photo of the current result
+let heightLimit = null; // height line: share of the picture from the top, or null
+const done = new Set(); // numbers of the branches ticked off as cut
 let request = 0; // answers to an older photo are ignored
 
 function element(tag, text, className) {
@@ -48,12 +50,17 @@ function clearPlan() {
   analyse.textContent = 'Make my plan';
   $('#messages').replaceChildren();
   $('#branches').replaceChildren();
-  $('#summary').textContent = '';
+  done.clear();
+  $('#checklist-hint').hidden = true;
   $('#thin-note').hidden = true;
   $('#plan').hidden = true;
   $('#views').hidden = true;
   $('#view-note').hidden = true;
   pictures = {};
+  heightLimit = null;
+  showHeightLine();
+  $('#height-toggle').hidden = true;
+  $('#export').hidden = true;
   $('#always').hidden = true;
   $('#empty').hidden = false;
   setStep('step-upload');
@@ -144,8 +151,12 @@ function showPlan(plan) {
     showPicture(available[0]);
   }
   if (!plan.image) return;
-  const { red, yellow, green } = plan.counts;
-  $('#summary').textContent = `${red} to cut · ${yellow} to check · ${green} to keep`;
+  $('#height-toggle').hidden = false;
+  $('#export').hidden = false;
+  for (const number of done) {
+    if (!plan.branches.some((b) => b.number === number && b.colour === 'red')) done.delete(number);
+  }
+  $('#checklist-hint').hidden = !plan.branches.some((b) => b.colour === 'red');
   $('#branches').replaceChildren(...plan.branches.map(branchCard));
   $('#dead-wood').textContent = plan.dead_wood_tip;
   $('#thin-note').textContent = plan.thin_note || '';
@@ -180,34 +191,140 @@ function branchCard(branch) {
   }
   if (branch.how) card.append(line('How to cut:', branch.how));
   card.append(element('p', `${branch.rule}. Source: ${branch.sources.join('; ')}`, 'sources'));
-  if (branch.can_mark) card.append(markButton(branch));
+  card.append(markButtons(branch));
   card.append(askForm(branch.number));
+  if (branch.colour === 'red') item.append(checkbox(branch.number, card));
   item.append(card);
   return item;
 }
 
-function markButton(branch) {
-  const button = element('button', branch.marked ? 'Back to yellow' : 'Mark as red (cut)', 'button button-secondary');
-  button.type = 'button';
-  button.addEventListener('click', async () => {
-    const mine = request;
-    button.disabled = true;
-    try {
-      const plan = await post('/api/mark', {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ run_id: runId, branch: branch.number, red: !branch.marked }),
-      });
-      if (mine !== request) return;
-      const open = [...document.querySelectorAll('#branches details[open]')].map((card) => card.dataset.number);
-      showPlan(plan); // new picture, counts and cards
-      for (const card of document.querySelectorAll('#branches > li > details')) card.open = open.includes(card.dataset.number);
-      say(branch.marked ? `Branch ${branch.number} is yellow again.` : `Branch ${branch.number} is now marked to cut.`);
-    } catch (error) {
-      button.disabled = false;
-      say(error.message, true);
-    }
+// ask the server to change the plan, then show it with the same cards open
+async function change(url, body, done) {
+  const mine = request;
+  try {
+    const plan = await post(url, {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ run_id: runId, ...body }),
+    });
+    if (mine !== request) return;
+    const open = [...document.querySelectorAll('#branches details[open]')].map((card) => card.dataset.number);
+    showPlan(plan);
+    for (const card of document.querySelectorAll('#branches > li > details')) card.open = open.includes(card.dataset.number);
+    say(done);
+  } catch (error) {
+    say(error.message, true);
+  }
+}
+
+function markButtons(branch) {
+  const row = element('div', '', 'marks');
+  const add = (text, choice, done) => {
+    const button = element('button', text, 'button button-secondary');
+    button.type = 'button';
+    button.addEventListener('click', () => {
+      button.disabled = true;
+      change('/api/mark', { branch: branch.number, choice }, done);
+    });
+    row.append(button);
+  };
+  if (branch.choice) {
+    add('Undo my choice', null, `Branch ${branch.number} is as the plan had it.`);
+  } else {
+    if (branch.colour !== 'red') add('Mark as red (cut)', 'cut', `Branch ${branch.number} is now marked to cut.`);
+    add('Mark as green (keep)', 'keep', `Branch ${branch.number} is now marked to keep.`);
+  }
+  return row;
+}
+
+// ── PDF ──────────────────────────────────────────────────
+$('#export').addEventListener('click', async () => {
+  const button = $('#export');
+  button.disabled = true;
+  say('Making your PDF…');
+  try {
+    const response = await fetch('/api/pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ run_id: runId, done: [...done] }),
+    });
+    if (!response.ok) throw new Error((await response.json().catch(() => ({}))).detail || 'The PDF could not be made.');
+    const url = URL.createObjectURL(await response.blob());
+    const link = element('a');
+    link.href = url;
+    link.download = 'pruning-plan.pdf';
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    say('Your PDF is in your downloads.');
+  } catch (error) {
+    say(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+// ── height line ──────────────────────────────────────────
+function showHeightLine() {
+  const line = $('#height-line');
+  line.hidden = heightLimit === null;
+  $('#height-toggle').textContent = heightLimit === null ? 'Set a height limit' : 'Remove height limit';
+  if (heightLimit === null) return;
+  line.style.top = `${heightLimit * 100}%`;
+  line.setAttribute('aria-valuenow', Math.round((1 - heightLimit) * 100));
+}
+
+function sendHeight() {
+  change('/api/height', { limit: heightLimit },
+    heightLimit === null ? 'Height limit removed.' : 'Branches above your line are marked yellow.');
+}
+
+function moveLine(share) {
+  heightLimit = Math.min(0.95, Math.max(0.02, share));
+  showHeightLine();
+}
+
+$('#height-toggle').addEventListener('click', () => {
+  heightLimit = heightLimit === null ? 0.25 : null;
+  showHeightLine();
+  sendHeight();
+});
+
+const heightLine = $('#height-line');
+heightLine.addEventListener('pointerdown', (event) => {
+  event.preventDefault();
+  heightLine.setPointerCapture(event.pointerId);
+});
+heightLine.addEventListener('pointermove', (event) => {
+  if (!heightLine.hasPointerCapture(event.pointerId)) return;
+  const box = $('#picture').getBoundingClientRect();
+  moveLine((event.clientY - box.top) / box.height);
+});
+heightLine.addEventListener('pointerup', sendHeight);
+heightLine.addEventListener('keydown', (event) => {
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+  event.preventDefault();
+  moveLine(heightLimit + (event.key === 'ArrowUp' ? -0.02 : 0.02));
+});
+heightLine.addEventListener('keyup', (event) => {
+  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') sendHeight();
+});
+
+// the checklist: one box beside every branch that is to be cut
+function checkbox(number, card) {
+  const label = element('label', '', 'done');
+  const box = element('input');
+  box.type = 'checkbox';
+  box.checked = done.has(number);
+  box.setAttribute('aria-label', `Branch ${number} is cut`);
+  card.classList.toggle('is-done', box.checked);
+  box.addEventListener('change', () => {
+    if (box.checked) done.add(number);
+    else done.delete(number);
+    card.classList.toggle('is-done', box.checked);
   });
-  return button;
+  label.append(box, 'Done');
+  return label;
 }
 
 function askForm(number) {
@@ -255,6 +372,49 @@ function showAnswer(target, reply) {
     passages,
   );
 }
+
+// ── example photos ───────────────────────────────────────
+function showExamples(open) {
+  $('#examples').hidden = !open;
+  $('#examples-toggle').setAttribute('aria-expanded', String(open));
+}
+
+// load the example like an uploaded photo, then make its plan
+async function useExample(example) {
+  showExamples(false);
+  say('Loading the example…');
+  try {
+    const response = await fetch(`/api/examples/${encodeURIComponent(example.name)}`);
+    if (!response.ok) throw new Error();
+    const blob = await response.blob();
+    tree.value = example.tree;
+    showPhoto(new File([blob], example.name, { type: blob.type }));
+    await makePlan();
+  } catch {
+    say('This example could not be loaded.', true);
+  }
+}
+
+function exampleButton(example, index) {
+  const button = element('button', '', 'example');
+  button.type = 'button';
+  const image = element('img');
+  image.src = `/api/examples/${encodeURIComponent(example.name)}?small=true`;
+  image.alt = `Example photo ${index + 1}`;
+  button.append(image, element('span', `Example ${index + 1}`));
+  if (example.note) button.append(element('small', example.note));
+  button.addEventListener('click', () => useExample(example));
+  return button;
+}
+
+fetch('/api/examples')
+  .then((response) => response.json())
+  .then((list) => {
+    $('#examples').replaceChildren(...list.map(exampleButton));
+    $('#examples-toggle').hidden = !list.length;
+  })
+  .catch(() => {});
+$('#examples-toggle').addEventListener('click', () => showExamples($('#examples').hidden));
 
 fetch('/api/info')
   .then((response) => response.json())
