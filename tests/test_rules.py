@@ -6,7 +6,7 @@ Uses the hand-made sample tree from conftest.py:
 """
 from __future__ import annotations
 
-from conftest import make_branch, make_tree_parts, sample_branches
+from conftest import UP, make_branch, make_tree_parts, sample_branches
 
 from pruneguide import parameters as P
 from pruneguide import rules
@@ -150,3 +150,41 @@ def test_a_long_branch_is_never_red_even_if_it_looks_like_a_water_sprout():
     branches = sample_branches() + [make_branch(41, "side", 2, (330, 500), (340, 180), 6, (-250, -230))]
     d = decide(make_tree_parts(branches))[41]
     assert d.colour == "yellow" and "big_cut" in d.yellow_reasons
+
+
+def test_a_hanging_main_limb_is_not_marked_for_its_direction():
+    branches = sample_branches() + [make_branch(50, "scaffold", 0, (500, 650), (700, 800), 17, (0, -1))]
+    assert decide(make_tree_parts(branches))[50].colour == "green"
+
+
+def test_close_to_the_limit_with_room_around_it_is_kept():
+    branches = sample_branches()
+    next(b for b in branches if b.id == 8).points = [(600, 560), (420, 380)]     # 11 no longer crowded
+    assert decide(make_tree_parts(branches))[11].colour == "green"
+
+
+def test_a_few_upright_shoots_do_not_mark_a_whole_bunch():
+    parts = group_parts()
+    group = next(b for b in parts.branches if b.id == 20)
+    group.shoots = group.shoots[:2] + [[(300, 480), (220, 478)]] * 4        # sideways, away from the trunk
+    assert decide(parts)[20].colour == "green"
+
+
+def test_an_upright_branch_beside_the_leader_is_cut_on_apple_but_not_on_peach():
+    parts = make_tree_parts(sample_branches() + [make_branch(60, "side", 1, (502, 500), (550, 400), 5, UP)])
+    apple = {d.branch_id: d for d in rules.colour_branches(parts, 1.0, "apple")}[60]
+    assert apple.colour == "red" and apple.rule_id == "R6_competitor"
+    for tree in ("peach", None):
+        assert {d.branch_id: d for d in rules.colour_branches(parts, 1.0, tree)}[60].colour != "red"
+
+
+def test_one_arm_of_a_forked_tip_is_not_cut_as_a_water_sprout():
+    parts = make_tree_parts(sample_branches() + [make_branch(61, "side", 2, (380, 540), (385, 360), 5, (-250, -230))])
+    d = decide(parts)[61]
+    assert d.colour == "yellow" and d.check_key == "forked_tip"
+
+
+def test_a_branch_reaching_higher_than_the_leader_is_never_cut_as_a_competitor():
+    parts = make_tree_parts(sample_branches() + [make_branch(62, "side", 0, (500, 650), (540, 150), 5, UP)])
+    d = {d.branch_id: d for d in rules.colour_branches(parts, 1.0, "apple")}[62]
+    assert d.rule_id != "R6_competitor"

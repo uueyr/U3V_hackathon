@@ -284,7 +284,7 @@ Every 🟡 branch shows its reason(s) on hover, with what to do. The texts are f
 | Photo can't show depth | Crossing or inward-growth rules | **Crossing:** do the two branches touch or rub (worn bark)? → yes: cut the thinner one at its base · no: keep both. **Inward:** standing under the tree, does it grow toward the middle? → yes: cut it · no: keep it | nebraska_p7_crossing_branches, nebraska_p8_inward_growth |
 | Narrow fork | Fork angle below the limit | Look into the fork. **Bark wedged in the fork, or a crack?** → cut the thinner of the two limbs (see *how to cut a big branch* below) · **solid, wood grown together?** → keep it | utah_p18_narrow_crotch, ohio_p9_narrow_crotch, nebraska_p8_narrow_crotch |
 | Too much in one year | Cutting every red would remove more than one-third of the tree (or more than 3 large branches) | Leave it; cut next year (see *Not too much in one year*) | nebraska_p8_removal_limit_2 |
-| Big cut | A main limb, or any long or thick branch, matches the water-sprout or hanging rule | See *Big cuts on main limbs* below | — |
+| Big cut | A long or thick side branch clearly matches the water-sprout or hanging rule (main limbs are not marked for their direction) | See *Big cuts on main limbs* below | — |
 
 ### Big cuts on main limbs
 
@@ -323,11 +323,13 @@ Example: six red branches with certainties 95 %, 92 %, 88 %, 80 %, 78 %, 76 %. T
 
 ## Borderline cases
 
+**Two more rules:** on apple, pear and quince, a thin, clearly traced branch off the trunk or leader within `COMPETITOR_MAX_DEG` of straight up competes with the leader → 🔴 (Nebraska p.5, PNW p.8). A "water sprout" as long as the rest of its limb is a forked tip → 🟡, never 🔴.
+
 A branch just short of or just past a limit is 🟡 **Be careful** with a suggested action and a check at the tree. Only two rules have a band:
 
 | Rule | Band | Suggested action |
 |---|---|---|
-| Water sprout | `WATER_SPROUT_MAX_DEG` ± 3° | another side branch starts close by → cut · otherwise keep, it can fill the gap |
+| Water sprout | `WATER_SPROUT_MAX_DEG` ± 3° | another side branch starts close by → 🟡 cut · otherwise 🟢 |
 | Hanging | `HANGING_MIN_DEG` ± 10° | the same |
 
 The other surroundings checks (free space, touching, shading, thin, crowded centre) and bands for inward growth and narrow forks are not built.

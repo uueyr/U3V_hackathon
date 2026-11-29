@@ -120,7 +120,8 @@ def make_group(id, parent, base, centre, area_share=0.01) -> Branch:
     """A shoot group (chunk of thin growth): points = [base, centre]."""
     length = math.dist(base, centre) / TREE_HEIGHT_PX
     return Branch(id=id, role="shoot_group", parent_id=parent, points=[base, centre], length=length,
-                  thickness=0.05, angle_from_vertical=_angle_from_vertical(base, centre), area_share=area_share)
+                  thickness=0.05, angle_from_vertical=_angle_from_vertical(base, centre), area_share=area_share,
+                  shoots=[[base, centre]] * 4)
 
 
 def sample_shoot_groups() -> list[Branch]:

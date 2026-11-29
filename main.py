@@ -116,7 +116,8 @@ def analyse_photo(photo: Path | bytes, tree_type: str, today: date | None = None
         return finish(r, quality.status)
 
     t = time.perf_counter()
-    r.decisions = rules.colour_branches(r.tree_parts, leaves.confidence_factor * quality.confidence_factor)
+    r.decisions = rules.colour_branches(r.tree_parts, leaves.confidence_factor * quality.confidence_factor,
+                                      r.season.tree_type)
     save(r.run_dir, "decisions.json", r.decisions)
     counts = {c: sum(d.colour == c for d in r.decisions) for c in ("red", "yellow", "green")}
     log(8, "Colour branches", "rules.py", t, f"🔴 {counts['red']} · 🟡 {counts['yellow']} · 🟢 {counts['green']}")

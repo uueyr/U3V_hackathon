@@ -178,7 +178,7 @@ def check_photo(path: Path, today: date, out_dir: Path) -> dict:
 
     def s7():
         factor = ctx["leaves"].confidence_factor * ctx["quality"].confidence_factor
-        d = rules.colour_branches(ctx["parts"], factor)
+        d = rules.colour_branches(ctx["parts"], factor, tree)
         ctx["decisions"] = d
         counts = {c: sum(x.colour == c for x in d) for c in ("red", "yellow", "green")}
         return d, f"🔴 {counts['red']} · 🟡 {counts['yellow']} · 🟢 {counts['green']}", False

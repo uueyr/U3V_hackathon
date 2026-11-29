@@ -52,7 +52,7 @@ def main() -> None:
         spot = TreeSpot(True, tree_locator._trunk_points(shape), shape, "bare", "no-qwen")
         parts = measure.build_tree_parts(tree_outline.outline(image, spot), image)
         quality = photo_check.check(parts)
-        decisions = rules.colour_branches(parts, quality.confidence_factor)
+        decisions = rules.colour_branches(parts, quality.confidence_factor, "apple")
         by_id = {b.id: b for b in parts.branches}
         explained = {e.branch_id: e for e in explain.explain_all(decisions, parts)}
         shown = [d for d in decisions if by_id[d.branch_id].role != "twig"]
@@ -96,7 +96,7 @@ def main() -> None:
         print(f"{f.name}: red {count['red']} yellow {count['yellow']} green {count['green']} · {status}", flush=True)
 
     head = ["# Plan examples", "",
-            f"Cut threshold: {P.RED_FROM:.0%}. Run **without Qwen** (no leaf check), tree type not used by the rules.",
+            f"Cut threshold: {P.RED_FROM:.0%}. Run **without Qwen** (no leaf check), every photo treated as an apple tree.",
             "Nobody has checked these decisions against a gardener yet.", "",
             "| Photo | 🔴 | 🟡 | 🟢 | Status |", "|---|---|---|---|---|"]
     (OUT / "report.md").write_text("\n".join(head + rows + [""] + sections), encoding="utf-8")

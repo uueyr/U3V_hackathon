@@ -89,6 +89,21 @@ CHUNK_SHORT_SHOOT = 0.10        # tuned · a shoot shorter than 10 % of tree hei
 CHUNK_MIN_SHOOTS = 4            # tuned · at least 4 such shoots within CROWDED_DISTANCE on one branch = a chunk
 MAX_CHUNKS_PER_BRANCH = 2       # agreed · at most this many cut points on one branch
 
+# ── Competing with the leader, and forked tips ───────────────────────────────
+LEADER_TREES = ("apple", "pear", "quince")   # trained with a central leader; stone fruit often has an open centre
+COMPETITOR_MAX_DEG = 30         # agreed · a thin branch off the trunk / leader this upright competes with the leader
+#                                 (nebraska_p5_narrow_crotch, pnw_p8_competing_leaders)
+FORKED_TIP_RATIO = 0.95         # tuned · a shoot at least this long compared with the rest of its limb beyond the
+#                                 fork is one arm of a forked tip, not a water sprout → never 🔴
+
+# ── Green unless there is a solid reason: when a doubt is real enough to ask the user ──
+# A narrow fork must also be narrow when measured further from the joint (the traced line bends there):
+# (skip, length along the branch, length along the parent), shares of tree height
+FORK_CHECKS = ((0.06, 0.10, 0.05), (0.06, 0.20, 0.20))   # tuned on 18 forks judged by eye
+BUNCH_SHARE = 2 / 3             # tuned · a bunch is upright / hanging / inward only if this share of its shoots is,
+#                                 and at least CHUNK_MIN_SHOOTS of them
+SHOOT_STRAIGHT = 0.85           # tuned · tip-to-base distance ÷ line length; wigglier lines are traced mesh, not shoots
+
 # ── Not too much in one year ──────────────────────────────────────────────────
 MAX_REMOVAL_SHARE = 1 / 3       # nebraska_p8_removal_limit_2
 MAX_LARGE_CUTS = 3              # nebraska_p8_narrow_crotch
