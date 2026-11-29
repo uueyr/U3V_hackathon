@@ -148,14 +148,12 @@ The address works only on the computer that runs the app.
 
 ## Use the website
 
-### Example photos
+### Try it with an example
 
-Example photos are **not part of the repository**. To get a one-click demo:
+1. Press **Examples**.
+2. Click one of the pictures. It loads, selects a tree type and makes the plan by itself.
 
-1. Create a folder named `examples` in the project folder.
-2. Put a few bare-tree photos into it (`.jpg`, `.png`, `.webp`, `.heic`).
-3. Reload the page: an **Examples** button appears.
-4. Press it and click a picture. It loads, selects a tree type (apple) and makes the plan by itself.
+The pictures are in the [`examples/`](examples/) folder; `picture2.jpg` is AI-generated. You can add your own bare-tree photos there.
 
 ### Use your own photo
 
@@ -216,10 +214,10 @@ The app stops with a message if it finds no tree, the tree is in leaf or in bloo
 The same pipeline without the website:
 
 ```bash
-python main.py path/to/your-tree.jpg --tree apple --date 2026-02-15 --pdf
+python main.py examples/picture1.png --tree apple --date 2026-02-15 --pdf
 ```
 
-Replace `path/to/your-tree.jpg` with any bare-tree photo.
+Replace the path with any bare-tree photo.
 
 | Option | Meaning |
 |---|---|
@@ -258,7 +256,7 @@ source .venv/bin/activate
 pytest
 ```
 
-On a fresh download: **161 tests pass and 14 are skipped**. The 14 need a real tree photo; put one into `examples/` and all 175 run (about a minute, using SegFormer and SAM 2). Ollama is not needed: the tests stand in for it.
+175 tests, about a minute. They run SegFormer and SAM 2 on a photo from `examples/`. Ollama is not needed: the tests stand in for it.
 
 ---
 
@@ -299,7 +297,7 @@ server.py      the web app
 backend/       all the logic
 frontend/      the web page (HTML, CSS, JavaScript)
 data/          guide passages and pruning seasons
-examples/      your own photos for the Examples button (not in the repository)
+examples/      photos for the Examples button
 tests/         automated tests
 docs/          architecture and diagrams
 research/      study of the economic effect for Austria (PDF)

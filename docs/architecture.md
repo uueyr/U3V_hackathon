@@ -201,7 +201,7 @@ The passages were extracted from five university guides and checked against thei
 │   └── report.py           the PDF
 ├── frontend/               index.html · app.js · style.css
 ├── data/                   knowledge.csv · fruit_trees_types.csv
-├── examples/               your own photos for the Examples button (not in the repository)
+├── examples/               photos for the Examples button
 ├── research/               study of the economic effect for Austria (PDF)
 ├── tests/                  one test file per part, plus conftest.py
 └── docs/
@@ -218,7 +218,7 @@ To change a diagram, edit its `.mmd` file and export it as a PNG with the same n
 
 ## Tests
 
-`pytest` runs 175 tests in about a minute (161 on a fresh download: 14 need a photo in `examples/`).
+`pytest` runs 175 tests in about a minute.
 
 | Test file | Covers |
 |---|---|
@@ -233,7 +233,7 @@ To change a diagram, edit its `.mmd` file and export it as a PNG with the same n
 | `test_server.py` | Every web request, bad input, and that the page matches its script |
 | `test_parameters.py` | Settings stay within sensible limits |
 
-Tests that need a real photo are skipped if `examples/` is missing or empty. No test needs Ollama.
+Tests that need a real photo are skipped if `examples/` is empty. No test needs Ollama.
 
 ---
 
