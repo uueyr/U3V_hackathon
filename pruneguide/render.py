@@ -1,32 +1,44 @@
 """Step 10 · Draw plan: coloured branches on the photo.
 
-plan_image():   Pillow image (for main.py logs and the PDF): 🔴 🟡 🟢 lines, ✂ marks, numbers, legend
+plan_image():   Pillow image (for main.py logs and the PDF): 🔴 🟡 🟢 thick lines, ✂ marks, numbers, legend;
+                with the mask also red paint on wood without a branch, and thick branches followed on
 plan_figure():  Plotly figure for the app: same drawing + hover text + Original / Plan button (not built)
 """
 from __future__ import annotations
 
 from typing import Any
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from . import texts
+from . import parameters as P
+from . import texts, thin_growth
 from .models import BranchDecision, Explanation, TreeParts
 
 RGB = {"red": (225, 30, 30), "yellow": (245, 175, 0), "green": (30, 160, 70)}
 
 
-def plan_image(image: Image.Image, parts: TreeParts, decisions: list[BranchDecision]) -> Image.Image:
+def plan_image(image: Image.Image, parts: TreeParts, decisions: list[BranchDecision],
+               mask: np.ndarray | None = None) -> Image.Image:
     """The plan on the photo, same size as the photo.
 
-    Input:   prepared photo, TreeParts, one decision per branch
-    Output:  RGB image: kept branches green (thin), "be careful" yellow, cut red (thick) with ✂ mark;
-             yellow and red are numbered; a legend with the counts at the top
+    Input:   prepared photo, TreeParts, one decision per branch, optionally the tree mask
+    Output:  RGB image: thick lines, green kept, yellow "be careful", red cut with ✂ mark; yellow and red
+             are numbered; with a mask, wood without a branch is painted red (thin_growth.py); legend on top
     """
     plan = Image.blend(image.convert("RGB"), Image.new("RGB", image.size, "white"), 0.25)
-    draw = ImageDraw.Draw(plan)
     unit = max(image.size) / 800
     by_id = {d.branch_id: d for d in decisions}
-    for colour, width in (("green", 2.2), ("yellow", 3.2), ("red", 4.5)):       # red drawn last, on top
+    continuations: list = []
+    if mask is not None and P.PAINT_UNMARKED_RED:                               # paint goes under the lines
+        red, continuations = thin_growth.cut_area(mask, parts)
+        pixels = np.asarray(plan).copy()
+        pixels[red] = (0.15 * pixels[red] + 0.85 * np.array(RGB["red"])).astype(np.uint8)
+        plan = Image.fromarray(pixels)
+    draw = ImageDraw.Draw(plan)
+    for line in continuations:                                                  # a thick branch growing on
+        draw.line(line, fill=RGB["green"], width=max(3, round(6 * unit)), joint="curve")
+    for colour, width in (("green", 6.0), ("yellow", 7.0), ("red", 8.0)):       # red drawn last, on top
         for b in parts.branches:
             d = by_id.get(b.id)
             if d is None or d.colour != colour or b.role == "twig":
@@ -40,7 +52,7 @@ def plan_image(image: Image.Image, parts: TreeParts, decisions: list[BranchDecis
         if d is None or d.colour == "green" or d.cut_point_px is None:
             continue
         x, y = d.cut_point_px
-        r = max(3, round((5 if d.colour == "red" else 3) * unit))
+        r = max(3, round((7 if d.colour == "red" else 4) * unit))
         if d.colour == "red":                                                   # cut mark: ✕ in a circle
             draw.ellipse([x - r, y - r, x + r, y + r], fill="white", outline=RGB["red"], width=max(1, round(1.5 * unit)))
             draw.line([x - r / 2, y - r / 2, x + r / 2, y + r / 2], fill=RGB["red"], width=max(1, round(1.5 * unit)))

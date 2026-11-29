@@ -102,6 +102,15 @@ RULE_NAMES = {
     "NONE": "No rule applies: keep it",
 }
 
+# Shown with the red paint (thin_growth.py): a team rule, so the guides' limits are said next to it
+THIN_RED_NOTE = ("Red paint: thin growth that doesn't carry a main branch on. Cut it, but keep short stubby shoots "
+                 "(they carry fruit) and never remove more than one third of the tree in a year.")
+
+# The user turned a yellow branch red after checking it at the tree
+MARKED_LABEL = "Cut (your choice)"
+TOO_MUCH_MARKED = ("⚠️ The cuts marked now remove more than one third of the tree's branches. "
+                   "Leave some for next year.")
+
 # Facts every answer gets, whatever the search finds (nebraska_p8_removal_limit_2, nebraska_p8_narrow_crotch,
 # nebraska_p2_water_sprouts): the model must not guess limits or seasons
 ASK_FACTS = ["In one year never remove more than one third of the tree, and at most 3 large branches.",

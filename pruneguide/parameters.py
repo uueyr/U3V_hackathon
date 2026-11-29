@@ -89,6 +89,17 @@ CHUNK_SHORT_SHOOT = 0.10        # tuned · a shoot shorter than 10 % of tree hei
 CHUNK_MIN_SHOOTS = 4            # tuned · at least 4 such shoots within CROWDED_DISTANCE on one branch = a chunk
 MAX_CHUNKS_PER_BRANCH = 2       # agreed · at most this many cut points on one branch
 
+# ── Thick branches carry on (rules.py, thin_growth.py) ───────────────────────
+CONTINUE_END_SHARE = 0.30       # a side branch leaving its thick branch in the last 30 % …
+CONTINUE_MAX_DEG = 30           # … within 30° of its direction is the branch carrying on → never cut
+PAINT_UNMARKED_RED = True       # team decision: crown wood with no branch of its own is painted red
+EXTEND_LOOK_BACK = 0.08         # tuned · a tip's direction is taken over its last 8 % of tree height
+EXTEND_STEP = 0.015             # tuned · followed on in steps of 1.5 % of tree height …
+EXTEND_MAX_GAP = 0.04           # tuned · … across gaps in the mask up to 4 %
+EXTEND_CONE_DEG = 30            # tuned · only within 30° of the tip's direction
+COVER_WIDTH = 1.3               # tuned · a branch owns the wood within 1.3 × its half-width
+MIN_RED_PIECE = 0.00004         # tuned · red specks smaller than this share of the photo are ignored
+
 # ── Competing with the leader, and forked tips ───────────────────────────────
 LEADER_TREES = ("apple", "pear", "quince")   # trained with a central leader; stone fruit often has an open centre
 COMPETITOR_MAX_DEG = 30         # agreed · a thin branch off the trunk / leader this upright competes with the leader

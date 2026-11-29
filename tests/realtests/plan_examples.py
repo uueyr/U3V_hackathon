@@ -50,7 +50,8 @@ def main() -> None:
             continue
         shape = tree_locator._pick_shape(shapes, None)
         spot = TreeSpot(True, tree_locator._trunk_points(shape), shape, "bare", "no-qwen")
-        parts = measure.build_tree_parts(tree_outline.outline(image, spot), image)
+        tree = tree_outline.outline(image, spot)
+        parts = measure.build_tree_parts(tree, image)
         quality = photo_check.check(parts)
         decisions = rules.colour_branches(parts, quality.confidence_factor, "apple")
         by_id = {b.id: b for b in parts.branches}
@@ -58,7 +59,7 @@ def main() -> None:
         shown = [d for d in decisions if by_id[d.branch_id].role != "twig"]
         count = {c: sum(d.colour == c for d in shown) for c in ICON}
 
-        plan = render.plan_image(image, parts, decisions)
+        plan = render.plan_image(image, parts, decisions, tree.mask)
         left = image.copy()
         for picture in (left, plan):
             picture.thumbnail((1100, 1100))

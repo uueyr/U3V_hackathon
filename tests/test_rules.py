@@ -188,3 +188,10 @@ def test_a_branch_reaching_higher_than_the_leader_is_never_cut_as_a_competitor()
     parts = make_tree_parts(sample_branches() + [make_branch(62, "side", 0, (500, 650), (540, 150), 5, UP)])
     d = {d.branch_id: d for d in rules.colour_branches(parts, 1.0, "apple")}[62]
     assert d.rule_id != "R6_competitor"
+
+
+def test_a_side_branch_carrying_its_limb_on_is_kept():
+    # limb 2 runs from (500, 650) to (250, 420): this one starts near its end and keeps its direction
+    parts = make_tree_parts(sample_branches() + [make_branch(70, "side", 2, (300, 466), (170, 350), 5, (-250, -230))])
+    d = decide(parts)[70]
+    assert d.colour == "green" and d.reason_short == "A thick branch carrying on"

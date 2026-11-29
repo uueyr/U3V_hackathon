@@ -345,6 +345,16 @@ Twigs are never cut one by one. A **chunk** is a spot where at least `CHUNK_MIN_
 | Grows into the centre | 🟡 | do they point toward the middle? |
 | Anything else | 🟢 | — |
 
+## Red paint and thick-branch continuation
+
+| What | Where |
+|---|---|
+| A side branch that carries a leader or main limb on at its end is always 🟢 | `rules.py` |
+| The mask is followed on from each thick branch's tip in the same direction: kept (green) | `thin_growth.py` |
+| Crown wood in the mask with no branch of its own is painted red | `thin_growth.py`, switch: `PAINT_UNMARKED_RED` |
+
+The red paint is a **team decision, not a rule from the guides** (spurs carry fruit; at most one third per year), so the app shows that note next to it.
+
 ## Dead-wood tip
 
 Geometry can't see whether a branch is dead, so for now the app shows a fixed tip next to every plan (no AI), with its sources:

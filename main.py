@@ -130,7 +130,7 @@ def analyse_photo(photo: Path | bytes, tree_type: str, today: date | None = None
     log(9, "Explanations", "explain.py", t, f"{len(r.explanations)} with sources")
 
     t = time.perf_counter()
-    r.plan_image = render.plan_image(image, r.tree_parts, r.decisions)
+    r.plan_image = render.plan_image(image, r.tree_parts, r.decisions, r.mask.mask)
     save(r.run_dir, "plan.png", r.plan_image)
     log(10, "Draw plan", "render.py", t, "plan.png")
 

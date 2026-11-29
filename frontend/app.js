@@ -49,6 +49,7 @@ function clearPlan() {
   $('#messages').replaceChildren();
   $('#branches').replaceChildren();
   $('#summary').textContent = '';
+  $('#thin-note').hidden = true;
   $('#plan').hidden = true;
   $('#views').hidden = true;
   $('#view-note').hidden = true;
@@ -147,6 +148,8 @@ function showPlan(plan) {
   $('#summary').textContent = `${red} to cut · ${yellow} to check · ${green} to keep`;
   $('#branches').replaceChildren(...plan.branches.map(branchCard));
   $('#dead-wood').textContent = plan.dead_wood_tip;
+  $('#thin-note').textContent = plan.thin_note || '';
+  $('#thin-note').hidden = !plan.thin_note;
   $('#always').hidden = false;
   setStep('step-review');
 }
@@ -169,6 +172,7 @@ function line(label, text) {
 function branchCard(branch) {
   const item = element('li');
   const card = element('details', '', branch.colour);
+  card.dataset.number = branch.number;
   card.append(element('summary', `Branch ${branch.number}: ${branch.label}`));
   card.append(element('p', branch.why));
   if (branch.check) {
@@ -176,9 +180,34 @@ function branchCard(branch) {
   }
   if (branch.how) card.append(line('How to cut:', branch.how));
   card.append(element('p', `${branch.rule}. Source: ${branch.sources.join('; ')}`, 'sources'));
+  if (branch.can_mark) card.append(markButton(branch));
   card.append(askForm(branch.number));
   item.append(card);
   return item;
+}
+
+function markButton(branch) {
+  const button = element('button', branch.marked ? 'Back to yellow' : 'Mark as red (cut)', 'button button-secondary');
+  button.type = 'button';
+  button.addEventListener('click', async () => {
+    const mine = request;
+    button.disabled = true;
+    try {
+      const plan = await post('/api/mark', {
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ run_id: runId, branch: branch.number, red: !branch.marked }),
+      });
+      if (mine !== request) return;
+      const open = [...document.querySelectorAll('#branches details[open]')].map((card) => card.dataset.number);
+      showPlan(plan); // new picture, counts and cards
+      for (const card of document.querySelectorAll('#branches > li > details')) card.open = open.includes(card.dataset.number);
+      say(branch.marked ? `Branch ${branch.number} is yellow again.` : `Branch ${branch.number} is now marked to cut.`);
+    } catch (error) {
+      button.disabled = false;
+      say(error.message, true);
+    }
+  });
+  return button;
 }
 
 function askForm(number) {

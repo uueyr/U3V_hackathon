@@ -22,6 +22,9 @@ GREEN unless there is a solid reason: a main limb is never marked for its direct
 past a limit is kept; a narrow fork must stay narrow measured away from the joint (FORK_CHECKS); a bunch of
 shoots needs most of its straight shoots to agree (BUNCH_SHARE).
 
+A side branch that carries a thick branch (leader, main limb) on at its end, in the same direction,
+is always 🟢 (CONTINUE_END_SHARE, CONTINUE_MAX_DEG): the tree keeps growing there.
+
 SAFEGUARDS (the tracing from one photo is not perfect, so the advice is cautious):
   0. A long or thick branch (MAIN_LIMB_MIN_LENGTH / MAIN_LIMB_MIN_THICKNESS) is never 🔴, only 🟡 ⚠:
      it may be a main limb or the leader that was not recognised.
@@ -70,6 +73,8 @@ def colour_branches(parts: TreeParts, confidence_factor: float = 1.0,
             decisions.append(_chunk(b, sure, parts, axis))
         elif b.role in ("trunk", "leader", "twig"):
             decisions.append(_keep(b, "Trunk or leader: always keep" if b.role != "twig" else "Small twig"))
+        elif _continues(b, by_id.get(b.parent_id), parts):
+            decisions.append(_keep(b, "A thick branch carrying on"))
         elif leader_tree and _competes(b, by_id.get(b.parent_id), leader_top) and min(sure, P.VIEW_RELIABILITY_CLEAR) >= P.RED_FROM:
             decisions.append(BranchDecision(
                 branch_id=b.id, colour="red", rule_id="R6_competitor", topic=TOPIC["R6_competitor"],
@@ -212,6 +217,29 @@ def _at_end(b: Branch, parent: Branch) -> bool:
     """Does the branch start at the end of its parent (then it is the parent's tip, not a sprout)?"""
     length = sum(math.dist(p, q) for p, q in zip(parent.points, parent.points[1:]))
     return math.dist(b.points[0], parent.points[-1]) < P.SPROUT_NOT_AT_END_SHARE * length
+
+
+def _continues(b: Branch, parent: Branch | None, parts: TreeParts) -> bool:
+    """Is b the thick parent still growing: it starts near the parent's end and keeps its direction?"""
+    if b.role != "side" or parent is None or parent.role not in ("leader", "scaffold"):
+        return False
+    points = parent.points
+    total = sum(math.dist(p, q) for p, q in zip(points, points[1:]))
+    nearest, walked, before, heading = math.inf, 0.0, 0.0, None
+    x, y = b.points[0]
+    for p, q in zip(points, points[1:]):
+        dx, dy, step = q[0] - p[0], q[1] - p[1], math.dist(p, q)
+        t = max(0.0, min(1.0, ((x - p[0]) * dx + (y - p[1]) * dy) / (step * step))) if step else 0.0
+        away = math.dist((x, y), (p[0] + t * dx, p[1] + t * dy))
+        if away < nearest:
+            nearest, before, heading = away, walked + t * step, math.atan2(dx, -dy)
+        walked += step
+    if heading is None or not total or before < (1 - P.CONTINUE_END_SHARE) * total:
+        return False
+    far = P.ANGLE_SAMPLE_SHARE * 2 * parts.tree_height_px
+    end = next((q for q in b.points if math.dist(b.points[0], q) >= far), b.points[-1])
+    own = math.atan2(end[0] - x, y - end[1])
+    return abs(math.degrees(math.atan2(math.sin(own - heading), math.cos(own - heading)))) <= P.CONTINUE_MAX_DEG
 
 
 def _competes(b: Branch, parent: Branch | None, leader_top: int) -> bool:

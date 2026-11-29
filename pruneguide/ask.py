@@ -102,7 +102,7 @@ def _prompt(question: str, decision: BranchDecision, e: Explanation | None, pass
         facts.append(f"Why: {e.why}")
         if e.check:
             facts.append(f"Check at the tree: {e.check} If yes: {e.if_yes} If no: {e.if_no}")
-        if decision.colour == "red":
+        if decision.colour == "red" and e.how:
             facts.append(f"How to cut: {e.how}")
     facts += texts.ASK_FACTS
     if season is not None:

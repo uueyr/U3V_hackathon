@@ -188,7 +188,7 @@ def check_photo(path: Path, today: date, out_dir: Path) -> dict:
         return e, f"{len(e)} explanations", False
 
     def s9():
-        img = render.plan_image(ctx["image"], ctx["parts"], ctx["decisions"])
+        img = render.plan_image(ctx["image"], ctx["parts"], ctx["decisions"], ctx["mask"].mask)
         (out_dir / "plan").mkdir(exist_ok=True)
         record["plan"] = f"plan/{path.stem}_plan.jpg"
         left = ctx["image"].copy()
